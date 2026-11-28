@@ -99,6 +99,7 @@ import java.awt.datatransfer.Transferable;
 import java.awt.datatransfer.UnsupportedFlavorException;
 import java.awt.event.ActionEvent;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -760,19 +761,18 @@ public final class CopyPasteAction extends JCPAction {
             }
 
             // CML output
-            StringWriter sw = new StringWriter();
             Class<?> cmlWriterClass = null;
-            try {
+            try (ByteArrayOutputStream bout = new ByteArrayOutputStream()) {
                 cmlWriterClass = this.getClass().getClassLoader().loadClass(
                         "org.openscience.cdk.io.CMLWriter");
                 if (cmlWriterClass != null) {
                     IChemObjectWriter cow = (IChemObjectWriter) cmlWriterClass.newInstance();
-                    Constructor<? extends IChemObjectWriter> constructor = cow.getClass().getConstructor(new Class[]{Writer.class});
-                    cow = (IChemObjectWriter) constructor.newInstance(new Object[]{sw});
+                    Constructor<? extends IChemObjectWriter> constructor = cow.getClass().getConstructor(OutputStream.class);
+                    cow = (IChemObjectWriter) constructor.newInstance(bout);
                     cow.write(container);
                     cow.close();
                 }
-                cml = sw.toString();
+                cml = new String(bout.toByteArray(), StandardCharsets.UTF_8);
             } catch (Exception exception) {
                 logger.error("Could not load CMLWriter: ", exception.getMessage());
                 logger.debug(exception);
