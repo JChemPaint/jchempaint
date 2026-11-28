@@ -103,17 +103,12 @@ public class IssuesTest extends AbstractUITest {
 
         selectButton.click();
         robot.click(renderPanel.target(), toAwtPoint(getAtomPoint(panel, 0, 1)));
-        eraserButton.click();
+        eraserButton.click(); // switches to 'RemoveModule' modules
         robot.click(renderPanel.target(), toAwtPoint(getAtomPoint(panel, 0, 1)));
-        eraserButton.click();
         robot.click(renderPanel.target(), toAwtPoint(getAtomPoint(panel, 0, 1)));
-        eraserButton.click();
         robot.click(renderPanel.target(), toAwtPoint(getAtomPoint(panel, 0, 1)));
-        eraserButton.click();
         robot.click(renderPanel.target(), toAwtPoint(getAtomPoint(panel, 0, 1)));
-        eraserButton.click();
         robot.click(renderPanel.target(), toAwtPoint(getAtomPoint(panel, 0, 1)));
-        eraserButton.click();
 
         Assert.assertEquals("C1CCCCC1", panel.getSmiles());
 

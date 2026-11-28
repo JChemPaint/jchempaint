@@ -58,6 +58,7 @@ import org.openscience.cdk.isomorphism.matchers.RGroupQuery;
 import org.openscience.cdk.layout.StructureDiagramGenerator;
 import org.openscience.cdk.renderer.RendererModel;
 import org.openscience.cdk.renderer.generators.BasicSceneGenerator;
+import org.openscience.cdk.renderer.selection.AbstractSelection;
 import org.openscience.cdk.renderer.selection.IChemObjectSelection;
 import org.openscience.cdk.sgroup.Sgroup;
 import org.openscience.cdk.smiles.SmilesGenerator;
@@ -361,10 +362,11 @@ public final class CopyPasteAction extends JCPAction {
 
             // deleteFragment(all=false) => we update the heteroatoms are needed
             jcpPanel.get2DHub().deleteFragment(atomBondSet, false);
+            jcpPanel.get2DHub().getRenderer().getRenderer2DModel()
+                    .setSelection(AbstractSelection.EMPTY_SELECTION);
+            jcpPanel.get2DHub().getRenderer().getRenderer2DModel()
+                    .setHighlighted(newHighlightAtom);
             jcpPanel.get2DHub().updateView();
-
-            jcpPanel.get2DHub().getRenderer().getRenderer2DModel().setHighlighted(newHighlightAtom);
-
         } else if (type.contains(PASTE_TEMPLATE)) {
             //if templates are shown, we extract the tab to show if any
             String templatetab = "";
