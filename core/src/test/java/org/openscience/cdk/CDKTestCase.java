@@ -198,9 +198,9 @@ public class CDKTestCase {
 		for (Iterator<IAtom> atoms = container.atoms().iterator(); atoms.hasNext();) {
 			IAtom atom = atoms.next();
 			if (atom.getSymbol().equals("H"))
-				Assert.assertFalse(atom.getFlag(CDKConstants.ISAROMATIC));
+				Assert.assertFalse(atom.isAromatic());
 			else
-				Assert.assertTrue(atom.getFlag(CDKConstants.ISAROMATIC));
+				Assert.assertTrue(atom.isAromatic());
 		}
 	}
 
@@ -246,7 +246,7 @@ public class CDKTestCase {
 	/**
 	 * Asserts that the given String has zero length.
 	 *
-	 * @param String String to test the length of.
+	 * @param testString String to test the length of.
 	 */
 	public void assertZeroLength(String testString) {
 	    Assert.assertNotNull("Expected a non-null String.", testString);
