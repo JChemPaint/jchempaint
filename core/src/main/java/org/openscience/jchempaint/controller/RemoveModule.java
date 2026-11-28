@@ -36,38 +36,41 @@ import org.openscience.jchempaint.AtomBondSet;
 
 /**
  * Deletes closest atom on click
- * 
+ *
  * @author Niels Out
- * @cdk.svnrev  $Revision: 9162 $
- * @cdk.module  controlbasic
+ * @cdk.svnrev $Revision: 9162 $
+ * @cdk.module controlbasic
  */
 public class RemoveModule extends ControllerModuleAdapter {
 
-	private String ID;
-	
-	public RemoveModule(IChemModelRelay chemObjectRelay) {
-		super(chemObjectRelay);
-	}
+  private String ID;
 
-	@Override
-	public void mouseClickedDown(Point2d worldCoordinate, int modifiers) {
-	    AtomBondSet selectedAC = getSelectAtomBondSet(worldCoordinate);
-	    if(selectedAC == null)
-	        return;
-		chemModelRelay.deleteFragment(selectedAC, false);
-	    setSelection( AbstractSelection.EMPTY_SELECTION );
-	}
-	
-	public String getDrawModeString() {
-		return "Delete";
-	}
-	
-    public String getID() {
-        return ID;
-    }
+  public RemoveModule(IChemModelRelay chemObjectRelay) {
+    super(chemObjectRelay);
+  }
 
-    public void setID(String ID) {
-        this.ID=ID;
-    }
+  @Override
+  public void mouseClickedDown(Point2d worldCoordinate, int modifiers) {
+    AtomBondSet selectedAC = getSelectAtomBondSet(worldCoordinate);
+    if (selectedAC == null)
+      return;
+    chemModelRelay.deleteFragment(selectedAC, false);
+    setSelection(AbstractSelection.EMPTY_SELECTION);
+		chemModelRelay.getRenderer()
+									.getRenderer2DModel()
+									.setHighlighted(null);
+  }
+
+  public String getDrawModeString() {
+    return "Delete";
+  }
+
+  public String getID() {
+    return ID;
+  }
+
+  public void setID(String ID) {
+    this.ID = ID;
+  }
 
 }

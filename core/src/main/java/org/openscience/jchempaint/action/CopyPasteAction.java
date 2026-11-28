@@ -58,6 +58,7 @@ import org.openscience.cdk.isomorphism.matchers.RGroupQuery;
 import org.openscience.cdk.layout.StructureDiagramGenerator;
 import org.openscience.cdk.renderer.RendererModel;
 import org.openscience.cdk.renderer.generators.BasicSceneGenerator;
+import org.openscience.cdk.renderer.selection.AbstractSelection;
 import org.openscience.cdk.renderer.selection.IChemObjectSelection;
 import org.openscience.cdk.sgroup.Sgroup;
 import org.openscience.cdk.smiles.SmilesGenerator;
@@ -98,6 +99,7 @@ import java.awt.datatransfer.Transferable;
 import java.awt.datatransfer.UnsupportedFlavorException;
 import java.awt.event.ActionEvent;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -361,10 +363,11 @@ public final class CopyPasteAction extends JCPAction {
 
             // deleteFragment(all=false) => we update the heteroatoms are needed
             jcpPanel.get2DHub().deleteFragment(atomBondSet, false);
+            jcpPanel.get2DHub().getRenderer().getRenderer2DModel()
+                    .setSelection(AbstractSelection.EMPTY_SELECTION);
+            jcpPanel.get2DHub().getRenderer().getRenderer2DModel()
+                    .setHighlighted(newHighlightAtom);
             jcpPanel.get2DHub().updateView();
-
-            jcpPanel.get2DHub().getRenderer().getRenderer2DModel().setHighlighted(newHighlightAtom);
-
         } else if (type.contains(PASTE_TEMPLATE)) {
             //if templates are shown, we extract the tab to show if any
             String templatetab = "";
@@ -758,19 +761,18 @@ public final class CopyPasteAction extends JCPAction {
             }
 
             // CML output
-            StringWriter sw = new StringWriter();
             Class<?> cmlWriterClass = null;
-            try {
+            try (ByteArrayOutputStream bout = new ByteArrayOutputStream()) {
                 cmlWriterClass = this.getClass().getClassLoader().loadClass(
                         "org.openscience.cdk.io.CMLWriter");
                 if (cmlWriterClass != null) {
                     IChemObjectWriter cow = (IChemObjectWriter) cmlWriterClass.newInstance();
-                    Constructor<? extends IChemObjectWriter> constructor = cow.getClass().getConstructor(new Class[]{Writer.class});
-                    cow = (IChemObjectWriter) constructor.newInstance(new Object[]{sw});
+                    Constructor<? extends IChemObjectWriter> constructor = cow.getClass().getConstructor(OutputStream.class);
+                    cow = (IChemObjectWriter) constructor.newInstance(bout);
                     cow.write(container);
                     cow.close();
                 }
-                cml = sw.toString();
+                cml = new String(bout.toByteArray(), StandardCharsets.UTF_8);
             } catch (Exception exception) {
                 logger.error("Could not load CMLWriter: ", exception.getMessage());
                 logger.debug(exception);

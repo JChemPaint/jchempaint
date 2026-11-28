@@ -307,8 +307,12 @@ public abstract class AbstractSelectModule extends ControllerModuleAdapter {
                     selection.clear();
                     sel = AbstractSelection.EMPTY_SELECTION;
                 } else if (singleSelection instanceof IAtom) {
+                    chemModelRelay.getRenderer().getRenderer2DModel()
+                                  .setHighlighted(singleSelection);
                     sel = new SingleSelection<>((IAtom) singleSelection);
                 } else if (singleSelection instanceof IBond) {
+                    chemModelRelay.getRenderer().getRenderer2DModel()
+                                  .setHighlighted(singleSelection);
                     sel = new SingleSelection<>((IBond) singleSelection);
                 }
             }
