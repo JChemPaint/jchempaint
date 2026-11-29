@@ -44,114 +44,114 @@ import org.openscience.jchempaint.renderer.JChemPaintRendererModel;
 
 /**
  * @cdk.module controlbasic
- * @cdk.svnrev  $Revision: 10979 $
+ * @cdk.svnrev $Revision: 10979 $
  */
 public class RemoveAtomsAndBondsEdit implements IUndoRedoable {
 
-    private static final long serialVersionUID = -143712173063846054L;
+  private static final long serialVersionUID = -143712173063846054L;
 
-    private String type;
+  private String type;
 
-	private AtomBondSet undoRedoSet;
+  private AtomBondSet undoRedoSet;
 
-	private IChemModel chemModel;
+  private IChemModel chemModel;
 
-	private IAtomContainer container;
-	
-	private IChemModelRelay chemModelRelay=null;
+  private IAtomContainer container;
 
-	public RemoveAtomsAndBondsEdit(IChemModel chemModel,
-								   AtomBondSet undoRedoSet, String type, IChemModelRelay chemModelRelay) {
-		this.chemModel = chemModel;
-		this.undoRedoSet = undoRedoSet;
-		this.container = chemModel.getBuilder().newInstance(IAtomContainer.class);
-    	Iterator<IAtomContainer> containers = ChemModelManipulator.getAllAtomContainers(chemModel).iterator();
-    	while (containers.hasNext()) {
-    		container.add((IAtomContainer)containers.next());
-    	}
-		// add sgroups
-		this.type = type;
-		this.chemModelRelay=chemModelRelay;
-	}
+  private IChemModelRelay chemModelRelay = null;
 
-	public void redo() {
-		List<IAtom> leftOver = new ArrayList<>();
-		for (IBond bond : undoRedoSet.bonds()) {
-			container.removeBond(bond);
+  public RemoveAtomsAndBondsEdit(IChemModel chemModel,
+                                 AtomBondSet undoRedoSet, String type, IChemModelRelay chemModelRelay) {
+    this.chemModel = chemModel;
+    this.undoRedoSet = undoRedoSet;
+    this.container = chemModel.getBuilder().newInstance(IAtomContainer.class);
+    Iterator<IAtomContainer> containers = ChemModelManipulator.getAllAtomContainers(chemModel).iterator();
+    while (containers.hasNext()) {
+      container.add((IAtomContainer) containers.next());
+    }
+    // add sgroups
+    this.type = type;
+    this.chemModelRelay = chemModelRelay;
+  }
 
-			if (undoRedoSet.contains(bond.getBegin()) &&
-					!undoRedoSet.contains(bond.getEnd())) {
-				leftOver.add(bond.getEnd());
-			} else if (undoRedoSet.contains(bond.getEnd()) &&
-								 !undoRedoSet.contains(bond.getBegin())) {
-				leftOver.add(bond.getBegin());
-			}
-		}
-		for (IAtom atom : undoRedoSet.atoms()) {
-			container.removeAtom(atom);
-		}
-		chemModelRelay.updateAtoms(container, container.atoms());
-		IAtomContainerSet moleculeSet = ConnectivityChecker.partitionIntoMolecules(container);
-		chemModel.setMoleculeSet(moleculeSet);
-        if (chemModelRelay.getRGroupHandler() != null) {
-            try {
-                chemModelRelay.getRGroupHandler().adjustAtomContainers(moleculeSet);
-            } catch (CDKException e) {
-                chemModelRelay.unsetRGroupHandler();
-            }
+  public void redo() {
+    List<IAtom> leftOver = new ArrayList<>();
+    for (IBond bond : undoRedoSet.bonds()) {
+      container.removeBond(bond);
+
+      if (undoRedoSet.contains(bond.getBegin()) &&
+          !undoRedoSet.contains(bond.getEnd())) {
+        leftOver.add(bond.getEnd());
+      } else if (undoRedoSet.contains(bond.getEnd()) &&
+                 !undoRedoSet.contains(bond.getBegin())) {
+        leftOver.add(bond.getBegin());
+      }
+    }
+    for (IAtom atom : undoRedoSet.atoms()) {
+      container.removeAtom(atom);
+    }
+    chemModelRelay.updateAtoms(container, container.atoms());
+    IAtomContainerSet moleculeSet = ConnectivityChecker.partitionIntoMolecules(container);
+    chemModel.setMoleculeSet(moleculeSet);
+    if (chemModelRelay.getRGroupHandler() != null) {
+      try {
+        chemModelRelay.getRGroupHandler().adjustAtomContainers(moleculeSet);
+      } catch (CDKException e) {
+        chemModelRelay.unsetRGroupHandler();
+      }
+    }
+
+    JChemPaintRendererModel model = chemModelRelay.getRenderer().getRenderer2DModel();
+    if (undoRedoSet.contains(model.getHighlightedAtom())) {
+      // select the last atom if the hotspot was deleted by this redo
+      if (!leftOver.isEmpty()) {
+        leftOver.sort(Comparator.comparing(IAtom::getIndex));
+        IAtom hgAtom = leftOver.get(leftOver.size() - 1);
+        IAtomContainer containerToAddTo = ChemModelManipulator.getRelevantAtomContainer(chemModel, hgAtom);
+        model.setHighlighted(containerToAddTo.getAtom(containerToAddTo.indexOf(hgAtom)));
+      } else {
+        for (IAtomContainer container : ChemModelManipulator.getAllAtomContainers(chemModelRelay.getIChemModel())) {
+          if (!container.isEmpty()) {
+            chemModelRelay.getRenderer().getRenderer2DModel()
+                          .setHighlighted(container.getAtom(container.getAtomCount() - 1));
+          }
         }
-
-		JChemPaintRendererModel model = chemModelRelay.getRenderer().getRenderer2DModel();
-		if (undoRedoSet.contains(model.getHighlightedAtom())) {
-			// select the last atom if the hotspot was deleted by this redo
-			if (!leftOver.isEmpty()) {
-				leftOver.sort(Comparator.comparing(IAtom::getIndex));
-				IAtom hgAtom = leftOver.get(leftOver.size() - 1);
-				IAtomContainer containerToAddTo = ChemModelManipulator.getRelevantAtomContainer(chemModel, hgAtom);
-				model.setHighlighted(containerToAddTo.getAtom(containerToAddTo.indexOf(hgAtom)));
-			} else {
-				for (IAtomContainer container : ChemModelManipulator.getAllAtomContainers(chemModelRelay.getIChemModel())) {
-					if (!container.isEmpty()) {
-						chemModelRelay.getRenderer().getRenderer2DModel()
-													.setHighlighted(container.getAtom(container.getAtomCount() - 1));
-					}
-				}
-			}
-		}
+      }
+    }
 
 
-	}
+  }
 
-	public void undo() {
-		for (IAtom atom : undoRedoSet.atoms()) {
-			container.addAtom(atom);
-		}
-		for (IBond bond : undoRedoSet.bonds()) {
-			container.addBond(bond);
-		}
-		chemModelRelay.updateAtoms(container, container.atoms());
-		IAtomContainerSet moleculeSet = ConnectivityChecker.partitionIntoMolecules(container);
-		chemModel.setMoleculeSet(moleculeSet);
-		if (chemModelRelay.getRGroupHandler()!=null) {
-			try {
-				chemModelRelay.getRGroupHandler().adjustAtomContainers(moleculeSet);
-			} catch (CDKException e) {
-				chemModelRelay.unsetRGroupHandler();
-				e.printStackTrace();
-			}
-		}
-	}
+  public void undo() {
+    for (IAtom atom : undoRedoSet.atoms()) {
+      container.addAtom(atom);
+    }
+    for (IBond bond : undoRedoSet.bonds()) {
+      container.addBond(bond);
+    }
+    chemModelRelay.updateAtoms(container, container.atoms());
+    IAtomContainerSet moleculeSet = ConnectivityChecker.partitionIntoMolecules(container);
+    chemModel.setMoleculeSet(moleculeSet);
+    if (chemModelRelay.getRGroupHandler() != null) {
+      try {
+        chemModelRelay.getRGroupHandler().adjustAtomContainers(moleculeSet);
+      } catch (CDKException e) {
+        chemModelRelay.unsetRGroupHandler();
+        e.printStackTrace();
+      }
+    }
+  }
 
-	public boolean canRedo() {
-		return true;
-	}
+  public boolean canRedo() {
+    return true;
+  }
 
-	public boolean canUndo() {
-		return true;
-	}
+  public boolean canUndo() {
+    return true;
+  }
 
-	public String description() {
-		return type;
-	}
+  public String description() {
+    return type;
+  }
 
 }
