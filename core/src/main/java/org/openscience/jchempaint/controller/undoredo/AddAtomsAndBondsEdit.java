@@ -44,170 +44,170 @@ import java.util.List;
  */
 public class AddAtomsAndBondsEdit implements IUndoRedoable {
 
-	private static final long serialVersionUID = -7667903450980188402L;
-	private IChemModel chemModel;
-	private AtomBondSet undoRedoSet;
-	private String type;
-	private IChemModelRelay chemModelRelay = null;
-	private IAtomContainer containerToAddTo;
-	private IAtomContainer removedAtomContainer;   // TODO - remove this, also from constructor. see markr's comments
+  private static final long serialVersionUID = -7667903450980188402L;
+  private IChemModel chemModel;
+  private AtomBondSet undoRedoSet;
+  private String type;
+  private IChemModelRelay chemModelRelay = null;
+  private IAtomContainer containerToAddTo;
+  private IAtomContainer removedAtomContainer;   // TODO - remove this, also from constructor. see markr's comments
 
-	/**
-	 * @param chemModel
-	 * @param undoRedoSet
-	 * @param removedAtomContainer atomContainer which has been removed from
-	 * setOfAtomContainers as part of the edit, if none, null.
-	 * @param chemModelRelay
-	 */
-	public AddAtomsAndBondsEdit(IChemModel chemModel,
-								AtomBondSet undoRedoSet,
-								IAtomContainer removedAtomContainer,
-								String type,
-								IChemModelRelay chemModelRelay) {
-		this.chemModel = chemModel;
-		this.undoRedoSet = undoRedoSet;
-		this.type = type;
-		this.chemModelRelay = chemModelRelay;
-		this.removedAtomContainer = removedAtomContainer;
-	}
+  /**
+   * @param chemModel
+   * @param undoRedoSet
+   * @param removedAtomContainer atomContainer which has been removed from
+   *                             setOfAtomContainers as part of the edit, if none, null.
+   * @param chemModelRelay
+   */
+  public AddAtomsAndBondsEdit(IChemModel chemModel,
+                              AtomBondSet undoRedoSet,
+                              IAtomContainer removedAtomContainer,
+                              String type,
+                              IChemModelRelay chemModelRelay) {
+    this.chemModel = chemModel;
+    this.undoRedoSet = undoRedoSet;
+    this.type = type;
+    this.chemModelRelay = chemModelRelay;
+    this.removedAtomContainer = removedAtomContainer;
+  }
 
-	public void redo() {
+  public void redo() {
 
-        IAtomContainer connectedContainer = isConnectedToExistingFragment(undoRedoSet);
+    IAtomContainer connectedContainer = isConnectedToExistingFragment(undoRedoSet);
 
-        if (connectedContainer == null &&
-            containerToAddTo != null &&
-            chemModel.getMoleculeSet().getMultiplier(containerToAddTo) == -1) {
-			chemModel.getMoleculeSet().addAtomContainer(containerToAddTo);
-            connectedContainer = containerToAddTo;
-		}
-
-        if (connectedContainer == null) {
-            connectedContainer = SilentChemObjectBuilder.getInstance()
-														.newAtomContainer();
-            chemModel.getMoleculeSet().addAtomContainer(connectedContainer);
-        }
-
-		//markr: this code creates problems when dragging a bond across a structure, so that it merges with itself.. 
-		//if(removedAtomContainer!=null){
-		//    containerToAddTo.add(removedAtomContainer);
-		//    chemModel.getMoleculeSet().removeAtomContainer(removedAtomContainer);
-		//}
-
-		for (IAtom atom : undoRedoSet.atoms()) {
-            connectedContainer.addAtom(atom);
-		}
-
-		for (IBond bond : undoRedoSet.bonds()) {
-            connectedContainer.addBond(bond);
-		}
-
-		for (IBond bond : undoRedoSet.bonds()) {
-			chemModelRelay.updateAtoms(bond);
-		}
-        for (IAtom atom : undoRedoSet.atoms()) {
-            chemModelRelay.updateAtom(atom);
-        }
-	}
-
-    // JWM: this is really dodgey, we need to ditch ChemModel!
-    private IAtomContainer isConnectedToExistingFragment(AtomBondSet undoRedoSet) {
-        for (IBond bond : undoRedoSet.bonds()) {
-            if (!undoRedoSet.contains(bond.getBegin()))
-                return ChemModelManipulator.getRelevantAtomContainer(chemModel, bond.getBegin());
-            if (!undoRedoSet.contains(bond.getEnd()))
-                return ChemModelManipulator.getRelevantAtomContainer(chemModel, bond.getEnd());
-        }
-        return null;
+    if (connectedContainer == null &&
+        containerToAddTo != null &&
+        chemModel.getMoleculeSet().getMultiplier(containerToAddTo) == -1) {
+      chemModel.getMoleculeSet().addAtomContainer(containerToAddTo);
+      connectedContainer = containerToAddTo;
     }
 
-    public void undo() {
+    if (connectedContainer == null) {
+      connectedContainer = SilentChemObjectBuilder.getInstance()
+                                                  .newAtomContainer();
+      chemModel.getMoleculeSet().addAtomContainer(connectedContainer);
+    }
 
-		//markr: this code creates problems when dragging a bond across a structure, so that it merges with itself.. 
-		//if(removedAtomContainer!=null){
-		//    ChemModelManipulator.getRelevantAtomContainer(chemModel, removedAtomContainer.getAtom(0)).remove(removedAtomContainer);
-		//    chemModel.getMoleculeSet().addAtomContainer(removedAtomContainer);
-		//}
+    //markr: this code creates problems when dragging a bond across a structure, so that it merges with itself..
+    //if(removedAtomContainer!=null){
+    //    containerToAddTo.add(removedAtomContainer);
+    //    chemModel.getMoleculeSet().removeAtomContainer(removedAtomContainer);
+    //}
 
-		IBond[] bonds = new IBond[undoRedoSet.getBondCount()];
-		int idx = 0;
-		for (IBond bond : undoRedoSet.bonds()) {
-			bonds[idx++] = bond;
-		}
+    for (IAtom atom : undoRedoSet.atoms()) {
+      connectedContainer.addAtom(atom);
+    }
 
-		List<IAtom> leftOver = new ArrayList<>();
+    for (IBond bond : undoRedoSet.bonds()) {
+      connectedContainer.addBond(bond);
+    }
 
-		for (IBond bond : bonds) {
-			containerToAddTo = ChemModelManipulator.getRelevantAtomContainer(chemModel, bond);
-			if (containerToAddTo != null) {
-				containerToAddTo.removeBond(bond);
+    for (IBond bond : undoRedoSet.bonds()) {
+      chemModelRelay.updateAtoms(bond);
+    }
+    for (IAtom atom : undoRedoSet.atoms()) {
+      chemModelRelay.updateAtom(atom);
+    }
+  }
 
-				if (undoRedoSet.contains(bond.getBegin()) &&
-						!undoRedoSet.contains(bond.getEnd())) {
-					leftOver.add(bond.getEnd());
-				} else if (undoRedoSet.contains(bond.getEnd()) &&
-							     !undoRedoSet.contains(bond.getBegin())) {
-					leftOver.add(bond.getBegin());
-				}
-			}
-		}
+  // JWM: this is really dodgey, we need to ditch ChemModel!
+  private IAtomContainer isConnectedToExistingFragment(AtomBondSet undoRedoSet) {
+    for (IBond bond : undoRedoSet.bonds()) {
+      if (!undoRedoSet.contains(bond.getBegin()))
+        return ChemModelManipulator.getRelevantAtomContainer(chemModel, bond.getBegin());
+      if (!undoRedoSet.contains(bond.getEnd()))
+        return ChemModelManipulator.getRelevantAtomContainer(chemModel, bond.getEnd());
+    }
+    return null;
+  }
 
-		IAtom[] atoms = new IAtom[undoRedoSet.getAtomCount()];
-		idx = 0;
-		for (IAtom atom : undoRedoSet.atoms()) {
-			atoms[idx++] = atom;
-		}
-		for (IAtom atom : atoms) {
-			containerToAddTo = ChemModelManipulator.getRelevantAtomContainer(chemModel, atom);
-			if (containerToAddTo != null) {
-				containerToAddTo.removeAtom(atom);
-			}
-		}
+  public void undo() {
 
-		if (chemModelRelay.getIChemModel().getMoleculeSet().getAtomContainerCount() > 1) {
-			ControllerHub.removeEmptyContainers(chemModelRelay.getIChemModel());
-		}
+    //markr: this code creates problems when dragging a bond across a structure, so that it merges with itself..
+    //if(removedAtomContainer!=null){
+    //    ChemModelManipulator.getRelevantAtomContainer(chemModel, removedAtomContainer.getAtom(0)).remove(removedAtomContainer);
+    //    chemModel.getMoleculeSet().addAtomContainer(removedAtomContainer);
+    //}
 
-		for (IAtomContainer container : ChemModelManipulator.getAllAtomContainers(chemModel)) {
-			chemModelRelay.updateAtoms(container, container.atoms());
-		}
+    IBond[] bonds = new IBond[undoRedoSet.getBondCount()];
+    int idx = 0;
+    for (IBond bond : undoRedoSet.bonds()) {
+      bonds[idx++] = bond;
+    }
+
+    List<IAtom> leftOver = new ArrayList<>();
+
+    for (IBond bond : bonds) {
+      containerToAddTo = ChemModelManipulator.getRelevantAtomContainer(chemModel, bond);
+      if (containerToAddTo != null) {
+        containerToAddTo.removeBond(bond);
+
+        if (undoRedoSet.contains(bond.getBegin()) &&
+            !undoRedoSet.contains(bond.getEnd())) {
+          leftOver.add(bond.getEnd());
+        } else if (undoRedoSet.contains(bond.getEnd()) &&
+                   !undoRedoSet.contains(bond.getBegin())) {
+          leftOver.add(bond.getBegin());
+        }
+      }
+    }
+
+    IAtom[] atoms = new IAtom[undoRedoSet.getAtomCount()];
+    idx = 0;
+    for (IAtom atom : undoRedoSet.atoms()) {
+      atoms[idx++] = atom;
+    }
+    for (IAtom atom : atoms) {
+      containerToAddTo = ChemModelManipulator.getRelevantAtomContainer(chemModel, atom);
+      if (containerToAddTo != null) {
+        containerToAddTo.removeAtom(atom);
+      }
+    }
+
+    if (chemModelRelay.getIChemModel().getMoleculeSet().getAtomContainerCount() > 1) {
+      ControllerHub.removeEmptyContainers(chemModelRelay.getIChemModel());
+    }
+
+    for (IAtomContainer container : ChemModelManipulator.getAllAtomContainers(chemModel)) {
+      chemModelRelay.updateAtoms(container, container.atoms());
+    }
 
 
-		// select the last atom if the hotspot was deleted by this undo
-		JChemPaintRendererModel model = chemModelRelay.getRenderer().getRenderer2DModel();
+    // select the last atom if the hotspot was deleted by this undo
+    JChemPaintRendererModel model = chemModelRelay.getRenderer().getRenderer2DModel();
 
-		if (!leftOver.isEmpty()) {
-			leftOver.sort(Comparator.comparing(IAtom::getIndex));
-			IAtom hgAtom = leftOver.get(leftOver.size() - 1);
-			containerToAddTo = ChemModelManipulator.getRelevantAtomContainer(chemModel, hgAtom);
-			model.setHighlighted(containerToAddTo.getAtom(containerToAddTo.indexOf(hgAtom)));
-		} else {
-			if (undoRedoSet.contains(model.getHighlightedAtom())) {
-				for (IAtomContainer container : ChemModelManipulator.getAllAtomContainers(chemModelRelay.getIChemModel())) {
-					if (!container.isEmpty()) {
-						chemModelRelay.getRenderer().getRenderer2DModel()
-													.setHighlighted(container.getAtom(container.getAtomCount() - 1));
-					}
-				}
-			}
-		}
+    if (!leftOver.isEmpty()) {
+      leftOver.sort(Comparator.comparing(IAtom::getIndex));
+      IAtom hgAtom = leftOver.get(leftOver.size() - 1);
+      containerToAddTo = ChemModelManipulator.getRelevantAtomContainer(chemModel, hgAtom);
+      model.setHighlighted(containerToAddTo.getAtom(containerToAddTo.indexOf(hgAtom)));
+    } else {
+      if (undoRedoSet.contains(model.getHighlightedAtom())) {
+        for (IAtomContainer container : ChemModelManipulator.getAllAtomContainers(chemModelRelay.getIChemModel())) {
+          if (!container.isEmpty()) {
+            chemModelRelay.getRenderer().getRenderer2DModel()
+                          .setHighlighted(container.getAtom(container.getAtomCount() - 1));
+          }
+        }
+      }
+    }
 
-	}
+  }
 
-	public boolean canRedo() {
-		return true;
-	}
+  public boolean canRedo() {
+    return true;
+  }
 
-	public boolean canUndo() {
-		return true;
-	}
+  public boolean canUndo() {
+    return true;
+  }
 
-	/*
-	 * (non-Javadoc)
-	 * 
-	 * @see javax.swing.undo.UndoableEdit#getPresentationName()
-	 */
-	public String description() {
-		return type;
-	}
+  /*
+   * (non-Javadoc)
+   *
+   * @see javax.swing.undo.UndoableEdit#getPresentationName()
+   */
+  public String description() {
+    return type;
+  }
 }
