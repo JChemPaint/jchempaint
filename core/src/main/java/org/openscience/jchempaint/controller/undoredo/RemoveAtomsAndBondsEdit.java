@@ -56,19 +56,12 @@ public class RemoveAtomsAndBondsEdit implements IUndoRedoable {
 
   private IChemModel chemModel;
 
-  private IAtomContainer container;
-
   private IChemModelRelay chemModelRelay = null;
 
   public RemoveAtomsAndBondsEdit(IChemModel chemModel,
                                  AtomBondSet undoRedoSet, String type, IChemModelRelay chemModelRelay) {
     this.chemModel = chemModel;
     this.undoRedoSet = undoRedoSet;
-    this.container = chemModel.getBuilder().newInstance(IAtomContainer.class);
-    Iterator<IAtomContainer> containers = ChemModelManipulator.getAllAtomContainers(chemModel).iterator();
-    while (containers.hasNext()) {
-      container.add((IAtomContainer) containers.next());
-    }
     // add sgroups
     this.type = type;
     this.chemModelRelay = chemModelRelay;
@@ -76,9 +69,14 @@ public class RemoveAtomsAndBondsEdit implements IUndoRedoable {
 
   public void redo() {
     List<IAtom> leftOver = new ArrayList<>();
-    for (IBond bond : undoRedoSet.bonds()) {
-      container.removeBond(bond);
 
+    IAtomContainer unified = chemModel.getBuilder().newAtomContainer();
+    for (IAtomContainer part : ChemModelManipulator.getAllAtomContainers(chemModel)) {
+      unified.add(part);
+    }
+
+    for (IBond bond : undoRedoSet.bonds()) {
+      unified.removeBond(bond);
       if (undoRedoSet.contains(bond.getBegin()) &&
           !undoRedoSet.contains(bond.getEnd())) {
         leftOver.add(bond.getEnd());
@@ -88,10 +86,10 @@ public class RemoveAtomsAndBondsEdit implements IUndoRedoable {
       }
     }
     for (IAtom atom : undoRedoSet.atoms()) {
-      container.removeAtom(atom);
+      unified.removeAtom(atom);
     }
-    chemModelRelay.updateAtoms(container, container.atoms());
-    IAtomContainerSet moleculeSet = ConnectivityChecker.partitionIntoMolecules(container);
+    chemModelRelay.updateAtoms(unified, unified.atoms());
+    IAtomContainerSet moleculeSet = ConnectivityChecker.partitionIntoMolecules(unified);
     chemModel.setMoleculeSet(moleculeSet);
     if (chemModelRelay.getRGroupHandler() != null) {
       try {
@@ -110,10 +108,10 @@ public class RemoveAtomsAndBondsEdit implements IUndoRedoable {
         IAtomContainer containerToAddTo = ChemModelManipulator.getRelevantAtomContainer(chemModel, hgAtom);
         model.setHighlighted(containerToAddTo.getAtom(containerToAddTo.indexOf(hgAtom)));
       } else {
-        for (IAtomContainer container : ChemModelManipulator.getAllAtomContainers(chemModelRelay.getIChemModel())) {
-          if (!container.isEmpty()) {
+        for (IAtomContainer part : ChemModelManipulator.getAllAtomContainers(chemModelRelay.getIChemModel())) {
+          if (!unified.isEmpty()) {
             chemModelRelay.getRenderer().getRenderer2DModel()
-                          .setHighlighted(container.getAtom(container.getAtomCount() - 1));
+                          .setHighlighted(unified.getAtom(unified.getAtomCount() - 1));
           }
         }
       }
@@ -123,14 +121,18 @@ public class RemoveAtomsAndBondsEdit implements IUndoRedoable {
   }
 
   public void undo() {
+    IAtomContainer unified = chemModel.getBuilder().newAtomContainer();
+    for (IAtomContainer part : ChemModelManipulator.getAllAtomContainers(chemModel)) {
+      unified.add(part);
+    }
     for (IAtom atom : undoRedoSet.atoms()) {
-      container.addAtom(atom);
+      unified.addAtom(atom);
     }
     for (IBond bond : undoRedoSet.bonds()) {
-      container.addBond(bond);
+      unified.addBond(bond);
     }
-    chemModelRelay.updateAtoms(container, container.atoms());
-    IAtomContainerSet moleculeSet = ConnectivityChecker.partitionIntoMolecules(container);
+    chemModelRelay.updateAtoms(unified, unified.atoms());
+    IAtomContainerSet moleculeSet = ConnectivityChecker.partitionIntoMolecules(unified);
     chemModel.setMoleculeSet(moleculeSet);
     if (chemModelRelay.getRGroupHandler() != null) {
       try {

@@ -63,7 +63,6 @@ import javax.swing.SwingConstants;
 import javax.swing.filechooser.FileFilter;
 import javax.swing.undo.UndoManager;
 
-import org.apache.log4j.Logger;
 import org.openscience.cdk.exception.CDKException;
 import org.openscience.cdk.geometry.GeometryUtil;
 import org.openscience.cdk.interfaces.IAtomContainer;
@@ -89,7 +88,6 @@ import org.openscience.jchempaint.renderer.selection.LogicalSelection;
 public abstract class AbstractJChemPaintPanel extends JPanel{
 
     private static final long serialVersionUID = -6591788750314560180L;
-    private static final Logger log = Logger.getLogger(AbstractJChemPaintPanel.class);
     // buttons/menus are remembered in here using the string from config files as key
     Map<String, JButton> buttons=new HashMap<String, JButton>();
     List<JMenuItem> menus=new ArrayList<JMenuItem>();

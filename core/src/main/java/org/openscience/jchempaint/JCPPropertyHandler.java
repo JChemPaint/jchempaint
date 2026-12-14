@@ -43,11 +43,9 @@ import java.util.Properties;
 import java.util.ResourceBundle;
 import java.util.Set;
 
-import org.apache.log4j.Logger;
 import org.openscience.cdk.renderer.generators.BasicAtomGenerator;
 import org.openscience.cdk.tools.ILoggingTool;
 import org.openscience.cdk.tools.LoggingToolFactory;
-import org.openscience.jchempaint.action.JCPAction;
 import org.openscience.jchempaint.renderer.JChemPaintRendererModel;
 
 /**
@@ -57,7 +55,6 @@ import org.openscience.jchempaint.renderer.JChemPaintRendererModel;
 public class JCPPropertyHandler
 {
 
-	private static final Logger log = Logger.getLogger(JCPPropertyHandler.class);
 	private static JCPPropertyHandler jcpPropsHandler = null;
 
 	private static ILoggingTool logger =
@@ -415,7 +412,7 @@ public class JCPPropertyHandler
 			try {
 				set.add(SnapGuides.Type.valueOf(str));
 			} catch (IllegalArgumentException ex) {
-				log.error("Ignored unknown SnapType '" + str + "'");
+				logger.error("Ignored unknown SnapType '" + str + "'");
 				// ignore
 			}
 		}
