@@ -57,6 +57,7 @@ public interface IAtomBondEdits {
                         boolean undoable);
     void moveBy(Collection<IAtom> atoms, Vector2d move, Vector2d totalmove);
     void setSymbol(IAtom atom, String symbol);
+    void setAtomLabel(IAtom atom, String symbol);
     void setCharge(IAtom atom, int charge);
     void setMassNumber(IAtom atom, int charge);
     void setImplicitHydrogenCount(IAtom atom, int intValue);

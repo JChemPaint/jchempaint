@@ -21,6 +21,7 @@
  */
 package org.openscience.jchempaint.renderer;
 
+import java.awt.Font;
 import java.awt.Rectangle;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Rectangle2D;
@@ -35,11 +36,14 @@ import org.openscience.cdk.interfaces.IChemModel;
 import org.openscience.cdk.interfaces.IAtomContainerSet;
 import org.openscience.cdk.interfaces.IReaction;
 import org.openscience.cdk.interfaces.IReactionSet;
+import org.openscience.cdk.renderer.font.AWTFontManager;
 import org.openscience.cdk.renderer.font.IFontManager;
 import org.openscience.cdk.renderer.elements.ElementGroup;
 import org.openscience.cdk.renderer.elements.IRenderingElement;
+import org.openscience.cdk.renderer.generators.BasicSceneGenerator;
 import org.openscience.cdk.renderer.generators.IGenerator;
 import org.openscience.cdk.renderer.visitor.IDrawVisitor;
+import org.openscience.jchempaint.TextBox;
 import org.openscience.jchempaint.renderer.generators.IReactionGenerator;
 import org.openscience.jchempaint.renderer.generators.IReactionSetGenerator;
 
@@ -254,21 +258,20 @@ public class Renderer extends AtomContainerRenderer implements IRenderer {
      *            the visitor used to draw with
      * @return the rectangular area that the diagram will occupy on screen
      */
-    public Rectangle paintChemModel(
-            IChemModel chemModel, IDrawVisitor drawVisitor) {
+    public Rectangle paintChemModel(IChemModel chemModel,
+                                    List<IRenderingElement> extra,
+                                    IDrawVisitor drawVisitor) {
 
         IAtomContainerSet moleculeSet = chemModel.getMoleculeSet();
         IReactionSet reactionSet = chemModel.getReactionSet();
 
+        ElementGroup diagram = new ElementGroup();
+
         if (moleculeSet == null && reactionSet != null) {
-            return paintReactionSet(reactionSet, drawVisitor);
-        }
-
-        if (moleculeSet != null && reactionSet == null) {
-            return paintMoleculeSet(moleculeSet, drawVisitor);
-        }
-
-        if (moleculeSet != null && moleculeSet.getAtomContainerCount() > 0 && reactionSet != null) {
+            diagram.add(generate(reactionSet, drawVisitor));
+        } else  if (moleculeSet != null && reactionSet == null) {
+            diagram.add(generate(moleculeSet, drawVisitor));
+        } else if (moleculeSet != null && moleculeSet.getAtomContainerCount() > 0 && reactionSet != null) {
             Rectangle2D reactionSetBounds = Renderer.calculateBounds(reactionSet);
             Rectangle2D moleculeSetBounds = Renderer.calculateBounds(moleculeSet);
             
@@ -283,22 +286,23 @@ public class Renderer extends AtomContainerRenderer implements IRenderer {
             }
             
             this.setupTransformNatural(totalBounds);
-            ElementGroup diagram = new ElementGroup();
+
             for (IReaction reaction : reactionSet.reactions()) {
                 diagram.add(this.generateDiagram(reaction));
             }
             diagram.add(this.generateDiagram(moleculeSet));
             diagram.add(this.generateDiagram(reactionSet));
-            this.paint(drawVisitor, diagram);
-
-            // the size of the painted diagram is returned
-            return this.convertToDiagramBounds(totalBounds);
         }
+
+        for (IRenderingElement element : extra)
+            diagram.add(element);
+
+        this.paint(drawVisitor, diagram);
+
         return new Rectangle(0, 0, 0, 0);
     }
 
-    public Rectangle paintReactionSet(
-            IReactionSet reactionSet, IDrawVisitor drawVisitor) {
+    public IRenderingElement generate(IReactionSet reactionSet, IDrawVisitor drawVisitor) {
         // total up the bounding boxes
         Rectangle2D totalBounds = new Rectangle2D.Double();
         for (IReaction reaction : reactionSet.reactions()) {
@@ -317,27 +321,10 @@ public class Renderer extends AtomContainerRenderer implements IRenderer {
             diagram.add(this.generateDiagram(reaction));
         }
         diagram.add(this.generateDiagram(reactionSet));
-        this.paint(drawVisitor, diagram);
-
-        // the size of the painted diagram is returned
-        return this.convertToDiagramBounds(totalBounds);
+        return diagram;
     }
 
-    public Rectangle paintReaction(
-            IReaction reaction, IDrawVisitor drawVisitor) {
-
-        // calculate the bounds
-        Rectangle2D modelBounds = Renderer.calculateBounds(reaction);
-
-        // setup and draw
-        this.setupTransformNatural(modelBounds);
-        IRenderingElement diagram = this.generateDiagram(reaction);
-        this.paint(drawVisitor, diagram);
-
-        return this.convertToDiagramBounds(modelBounds);
-    }
-
-    public Rectangle paintMoleculeSet(
+    public IRenderingElement generate(
             IAtomContainerSet moleculeSet, IDrawVisitor drawVisitor) {
         // total up the bounding boxes
         Rectangle2D totalBounds = new Rectangle2D.Double();
@@ -358,9 +345,7 @@ public class Renderer extends AtomContainerRenderer implements IRenderer {
             merged.add(molecule);
         }
         diagram.add(this.generateDiagram(merged));
-        this.paint(drawVisitor, diagram);
-
-        return this.convertToDiagramBounds(totalBounds);
+        return diagram;
     }
 
     /**
@@ -373,7 +358,7 @@ public class Renderer extends AtomContainerRenderer implements IRenderer {
      *     if true, set the modelCenter to the center of the ChemModel's bounds.
      */
     public void paintChemModel(IChemModel chemModel,
-            IDrawVisitor drawVisitor, Rectangle2D bounds, boolean resetCenter) {
+                               IDrawVisitor drawVisitor, Rectangle2D bounds, boolean resetCenter) {
         // check for an empty model
         IAtomContainerSet moleculeSet = chemModel.getMoleculeSet();
         IReactionSet reactionSet = chemModel.getReactionSet();
@@ -470,8 +455,8 @@ public class Renderer extends AtomContainerRenderer implements IRenderer {
      * @param resetCenter
      *     if true, set the draw center to be the center of bounds
      */
-    public void paintMoleculeSet(IAtomContainerSet molecules,
-            IDrawVisitor drawVisitor, Rectangle2D bounds, boolean resetCenter) {
+    public void generate(IAtomContainerSet molecules,
+                         IDrawVisitor drawVisitor, Rectangle2D bounds, boolean resetCenter) {
 
         // total up the bounding boxes
         Rectangle2D totalBounds = null;
@@ -789,6 +774,7 @@ public class Renderer extends AtomContainerRenderer implements IRenderer {
         drawVisitor.setFontManager(this.fontManager);
         drawVisitor.setTransform(this.transform);
         drawVisitor.setRendererModel(this.rendererModel);
+
         diagram.accept(drawVisitor);
     }
 
@@ -993,5 +979,13 @@ public class Renderer extends AtomContainerRenderer implements IRenderer {
      */
     public void addReactionSetGenerator(IReactionSetGenerator reactionSetGenerator) {
         reactionSetGenerators.add(reactionSetGenerator);
+    }
+
+    public AffineTransform getTransform() {
+        return transform;
+    }
+
+    public Font getFont() {
+        return ((AWTFontManager)fontManager).getFont(zoom);
     }
 }

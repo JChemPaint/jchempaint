@@ -26,15 +26,18 @@ import org.openscience.cdk.interfaces.IAtomContainer;
 import org.openscience.cdk.interfaces.IBond;
 import org.openscience.cdk.interfaces.IChemModel;
 import org.openscience.cdk.interfaces.IChemObject;
+import org.openscience.cdk.renderer.elements.Bounds;
 import org.openscience.cdk.renderer.elements.IRenderingElement;
 import org.openscience.cdk.renderer.selection.IChemObjectSelection;
 import org.openscience.cdk.tools.manipulator.ChemModelManipulator;
+import org.openscience.jchempaint.TextBox;
 
 import javax.vecmath.Point2d;
 import java.awt.Color;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -46,9 +49,22 @@ public abstract class ShapeSelection implements IncrementalSelection {
 
     public final Set<IBond> bonds = new HashSet<>();
 
+    public final Set<TextBox> texts = new HashSet<>();
+
     protected boolean finished = false;
 
-    public abstract boolean contains(Point2d p);
+    public final boolean contains(Point2d p) {
+        return contains(p.x, p.y);
+    }
+
+    public boolean contains(Bounds b) {
+        return contains(b.minX, b.minY) &&
+               contains(b.maxX, b.minY) &&
+               contains(b.minX, b.maxY) &&
+               contains(b.maxX, b.maxY);
+    }
+
+    public abstract boolean contains(double x, double y);
 
     public abstract void addPoint(Point2d p);
 
@@ -80,6 +96,9 @@ public abstract class ShapeSelection implements IncrementalSelection {
         if (obj instanceof IBond) {
             return bonds.contains(obj);
         }
+        if (obj instanceof TextBox) {
+            return texts.contains(obj);
+        }
         return false;
     }
 
@@ -89,11 +108,12 @@ public abstract class ShapeSelection implements IncrementalSelection {
     public void clear() {
         this.atoms.clear();
         this.bonds.clear();
+        this.texts.clear();
         this.finished = false;
     }
 
     public boolean isFilled() {
-        return !atoms.isEmpty() || !bonds.isEmpty();
+        return !atoms.isEmpty() || !bonds.isEmpty() || !texts.isEmpty();
     }
 
     /*
@@ -150,16 +170,16 @@ public abstract class ShapeSelection implements IncrementalSelection {
 
     public void difference(IChemObjectSelection selection) {
         for (IAtom atom : selection.elements(IAtom.class)) {
-            if (atoms.contains(atom))
-                atoms.remove(atom);
-            else
+            if (!atoms.remove(atom))
                 atoms.add(atom);
         }
         for (IBond bond : selection.elements(IBond.class)) {
-            if (bonds.contains(bond))
-                bonds.remove(bond);
-            else
+            if (!bonds.remove(bond))
                 bonds.add(bond);
+        }
+        for (TextBox tbox : selection.elements(TextBox.class)) {
+            if (!texts.remove(tbox))
+                texts.add(tbox);
         }
     }
 
@@ -174,11 +194,23 @@ public abstract class ShapeSelection implements IncrementalSelection {
             set.addAll((Collection<? extends E>) bonds);
             return set;
         }
+        if (TextBox.class.isAssignableFrom(clazz)) {
+            set.addAll((Collection<? extends E>) texts);
+            return set;
+        }
         if (IChemObject.class.isAssignableFrom(clazz)) {
             set.addAll((Collection<? extends E>) atoms);
             set.addAll((Collection<? extends E>) bonds);
+            set.addAll((Collection<? extends E>) texts);
             return set;
         }
         return Collections.emptySet();
+    }
+
+    public void select(List<TextBox> textBoxes) {
+        for (TextBox textBox : textBoxes) {
+            if (contains(textBox.b))
+                texts.add(textBox);
+        }
     }
 }

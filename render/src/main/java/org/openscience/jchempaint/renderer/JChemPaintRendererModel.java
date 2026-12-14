@@ -27,19 +27,19 @@ package org.openscience.jchempaint.renderer;
 import org.openscience.cdk.CDKConstants;
 import org.openscience.cdk.interfaces.IAtom;
 import org.openscience.cdk.interfaces.IBond;
-import org.openscience.cdk.interfaces.ICDKObject;
 import org.openscience.cdk.interfaces.IChemObject;
 import org.openscience.cdk.renderer.RendererModel;
 import org.openscience.cdk.renderer.color.IAtomColorer;
 import org.openscience.cdk.renderer.elements.Bounds;
-import org.openscience.cdk.renderer.elements.RectangleElement;
 import org.openscience.cdk.renderer.font.IFontManager;
+import org.openscience.cdk.renderer.font.IFontManager.FontStyle;
 import org.openscience.cdk.renderer.generators.BasicAtomGenerator;
 import org.openscience.cdk.renderer.generators.BasicBondGenerator;
 import org.openscience.cdk.renderer.generators.BasicSceneGenerator;
 import org.openscience.cdk.renderer.generators.RingGenerator;
 import org.openscience.cdk.renderer.generators.standard.StandardGenerator;
 import org.openscience.cdk.renderer.selection.IChemObjectSelection;
+import org.openscience.jchempaint.TextBox;
 
 import javax.vecmath.Point2d;
 import java.awt.Color;
@@ -92,22 +92,24 @@ public class JChemPaintRendererModel extends RendererModel implements Serializab
     }
 
     public Point2d getSelectionRotateControl() {
-        return getSelection() != null && getSelection().isFilled()
+        return getSelection() != null && getSelection().isFilled() &&
+               getSelection().elements(TextBox.class).isEmpty()
                ? determineRotateControlPoint(getSelectionBounds())
                : null;
     }
 
-    public RectangleElement getSelectionBounds() {
+    public Bounds getSelectionBounds() {
         return determineSelectionBounds(getSelection());
     }
 
-    private Point2d determineRotateControlPoint(RectangleElement bounds) {
-        double centerX = bounds.xCoord + (bounds.width/2);
-        return new Point2d(centerX, bounds.yCoord + 3*(getHighlightDistance()/getScale()/getZoomFactor()));
+    private Point2d determineRotateControlPoint(Bounds bounds) {
+        double centerX = bounds.minX + (bounds.width()/2);
+        return new Point2d(centerX, bounds.maxY + 3*(getHighlightDistance()/getScale()/getZoomFactor()));
     }
 
-    private RectangleElement determineSelectionBounds(IChemObjectSelection selection) {
+    private Bounds determineSelectionBounds(IChemObjectSelection selection) {
         if (selection == null) return null;
+
         Collection<IAtom> atoms = new HashSet<>(selection.elements(IAtom.class));
         for (IBond bond : selection.elements(IBond.class)) {
             if (bond.is(IChemObject.HIDDEN))
@@ -143,8 +145,13 @@ public class JChemPaintRendererModel extends RendererModel implements Serializab
             }
         }
 
-        return new RectangleElement(bounds.minX, bounds.maxY, bounds.width(), -bounds.height(),
-                                    false, getSelectedPartColor());
+        for (TextBox textBox : selection.elements(TextBox.class)) {
+            if (textBox.is(IChemObject.HIDDEN))
+                continue;
+            bounds.add(textBox.b);
+        }
+
+        return bounds;
     }
 
     @Override
@@ -263,7 +270,7 @@ public class JChemPaintRendererModel extends RendererModel implements Serializab
      * @return the style of the font as a member of the IFontManager.FontStyle
      *         enum
      */
-    public IFontManager.FontStyle getFontStyle() {
+    public FontStyle getFontStyle() {
         if (hasParameter(BasicSceneGenerator.UsedFontStyle.class))
             return get(BasicSceneGenerator.UsedFontStyle.class);
         return new BasicSceneGenerator.UsedFontStyle().getDefault();
@@ -274,7 +281,7 @@ public class JChemPaintRendererModel extends RendererModel implements Serializab
      *
      * @param fontStyle a member of the enum in {@link IFontManager}
      */
-    public void setFontManager(IFontManager.FontStyle fontStyle) {
+    public void setFontManager(FontStyle fontStyle) {
         if (hasParameter(BasicSceneGenerator.UsedFontStyle.class))
             set(BasicSceneGenerator.UsedFontStyle.class, fontStyle);
     }
@@ -785,7 +792,9 @@ public class JChemPaintRendererModel extends RendererModel implements Serializab
      * Gets the color used for drawing the part we are hovering over.
      */
     public Color getHoverOverColor() {
-        return this.parameters.getHoverOverColor();
+        if (hasParameter(BasicSceneGenerator.HoverColor.class))
+            return get(BasicSceneGenerator.HoverColor.class);
+        return new BasicSceneGenerator.HoverColor().getDefault();
     }
 
     /**
@@ -795,7 +804,8 @@ public class JChemPaintRendererModel extends RendererModel implements Serializab
      *            The color
      */
     public void setHoverOverColor(Color hoverOverColor) {
-        this.parameters.setHoverOverColor(hoverOverColor);
+        if (hasParameter(BasicSceneGenerator.HoverColor.class))
+            set(BasicSceneGenerator.HoverColor.class, hoverOverColor);
     }
 
     /**

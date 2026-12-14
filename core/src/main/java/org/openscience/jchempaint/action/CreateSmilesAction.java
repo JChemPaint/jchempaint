@@ -124,7 +124,7 @@ public class CreateSmilesAction extends JCPAction
      */
     @Deprecated
 	public static String getChiralSmiles(IChemModel model) throws CDKException {
-        
+			// FIXME! add all into one
         SmilesGenerator smigen = SmilesGenerator.isomeric();
 		StringBuilder sb = new StringBuilder();
         for(IAtomContainer container : ChemModelManipulator.getAllAtomContainers(model)) {

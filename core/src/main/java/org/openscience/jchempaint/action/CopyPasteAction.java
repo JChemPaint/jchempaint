@@ -72,11 +72,14 @@ import org.openscience.cdk.tools.manipulator.ReactionManipulator;
 import org.openscience.jchempaint.AtomBondSet;
 import org.openscience.jchempaint.GT;
 import org.openscience.jchempaint.JChemPaintPanel;
+import org.openscience.jchempaint.TextBox;
 import org.openscience.jchempaint.application.JChemPaint;
 import org.openscience.jchempaint.controller.ControllerHub;
 import org.openscience.jchempaint.controller.MoveModule;
 import org.openscience.jchempaint.controller.RemoveModule;
 import org.openscience.jchempaint.controller.SelectSquareModule;
+import org.openscience.jchempaint.controller.undoredo.CompoundEdit;
+import org.openscience.jchempaint.controller.undoredo.IUndoRedoable;
 import org.openscience.jchempaint.dialog.TemplateBrowser;
 import org.openscience.jchempaint.inchi.InChITool;
 import org.openscience.jchempaint.renderer.JChemPaintRendererModel;
@@ -110,7 +113,9 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 
 /**
  * Action to copy/paste/cut/erase/select structures.
@@ -280,6 +285,7 @@ public final class CopyPasteAction extends JCPAction {
 
             IAtom atomInRange = null;
             IBond bondInRange = null;
+
             IChemObject object = getSource(e);
             logger.debug("Source of call: ", object);
             if (object instanceof IAtom) {
@@ -296,6 +302,8 @@ public final class CopyPasteAction extends JCPAction {
             IAtom newHighlightAtom = null;
 
             AtomBondSet atomBondSet = new AtomBondSet();
+            List<TextBox> textBoxes = new ArrayList<>();
+
             // Selection > Highlight Atom > Highlight Bond
             if (renderModel.getSelection() != null && renderModel.getSelection().isFilled()) {
 
@@ -313,6 +321,7 @@ public final class CopyPasteAction extends JCPAction {
                 }
                 for (IBond bond : selection.elements(IBond.class))
                     atomBondSet.add(bond);
+                textBoxes.addAll(selection.elements(TextBox.class));
                 renderModel.setSelection(new LogicalSelection(LogicalSelection.Type.NONE));
             } else if (atomInRange != null) {
                 if (atomInRange.equals(renderModel.getHighlightedAtom()) &&
@@ -362,7 +371,11 @@ public final class CopyPasteAction extends JCPAction {
             }
 
             // deleteFragment(all=false) => we update the heteroatoms are needed
-            jcpPanel.get2DHub().deleteFragment(atomBondSet, false);
+            CompoundEdit edit = new CompoundEdit("Delete");
+            edit.add(jcpPanel.get2DHub().deleteFragment(atomBondSet, false));
+            edit.add(jcpPanel.get2DHub().delete(textBoxes));
+            if (jcpPanel.get2DHub().getUndoRedoHandler() != null)
+                jcpPanel.get2DHub().getUndoRedoHandler().postEdit(edit);
             jcpPanel.get2DHub().getRenderer().getRenderer2DModel()
                     .setSelection(AbstractSelection.EMPTY_SELECTION);
             jcpPanel.get2DHub().getRenderer().getRenderer2DModel()
@@ -517,7 +530,9 @@ public final class CopyPasteAction extends JCPAction {
                 IChemObjectSelection selection = renderModel.getSelection();
                 IAtomContainer selected = selection.getConnectedAtomContainer();
                 tocopyclone.add(selected);
-                jcpPanel.get2DHub().deleteFragment(new AtomBondSet(selected));
+                IUndoRedoable edit = jcpPanel.get2DHub().deleteFragment(new AtomBondSet(selected));
+                if (jcpPanel.get2DHub().getUndoRedoHandler() != null)
+                    jcpPanel.get2DHub().getUndoRedoHandler().postEdit(edit);
                 renderModel.setSelection(new LogicalSelection(
                         LogicalSelection.Type.NONE));
                 jcpPanel.get2DHub().updateView();
@@ -527,10 +542,12 @@ public final class CopyPasteAction extends JCPAction {
 
         } else if (type.equals(SELECT_ALL)) {
             ControllerHub hub = jcpPanel.get2DHub();
-            IChemObjectSelection allSelection =
+            LogicalSelection allSelection =
                     new LogicalSelection(LogicalSelection.Type.ALL);
 
             allSelection.select(hub.getIChemModel());
+            for (TextBox textBox : hub.getTextBoxes())
+                allSelection.select(textBox);
             renderModel.setSelection(allSelection);
             SelectSquareModule succusorModule = new SelectSquareModule(hub);
             succusorModule.setID("select");

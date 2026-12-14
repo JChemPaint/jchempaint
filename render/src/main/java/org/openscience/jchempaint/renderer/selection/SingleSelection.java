@@ -25,14 +25,14 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 
-import org.openscience.cdk.Atom;
-import org.openscience.cdk.Bond;
 import org.openscience.cdk.interfaces.IAtom;
 import org.openscience.cdk.interfaces.IAtomContainer;
 import org.openscience.cdk.interfaces.IBond;
 import org.openscience.cdk.interfaces.IChemObject;
+import org.openscience.cdk.interfaces.IChemObjectBuilder;
 import org.openscience.cdk.renderer.selection.AbstractSelection;
 import org.openscience.cdk.renderer.selection.IChemObjectSelection;
+import org.openscience.jchempaint.TextBox;
 
 /**
  * Represents a single <code>ChemObject</code>
@@ -50,7 +50,10 @@ public class SingleSelection<T extends IChemObject> extends AbstractSelection
 	}
 
 	public IAtomContainer getConnectedAtomContainer() {
-		IAtomContainer ac = selection.getBuilder().newInstance(IAtomContainer.class);
+		IChemObjectBuilder builder = selection.getBuilder();
+		if (builder == null)
+			return null;
+		IAtomContainer ac = builder.newInstance(IAtomContainer.class);
 		addToAtomContainer(ac, selection);
 		return ac;
 	}
@@ -84,10 +87,19 @@ public class SingleSelection<T extends IChemObject> extends AbstractSelection
 				return Collections.emptySet();
 		}
 
-		if (IChemObject.class.isAssignableFrom(clazz)) {
-			set.add((E) selection);
+		if (TextBox.class.isAssignableFrom(clazz)) {
+			if (selection instanceof TextBox) {
+				set.add((E) selection);
+				return set;
+			} else
+				return Collections.emptySet();
+		}
+
+		if (IChemObject.class == clazz) {
+			set.add((E)selection);
 			return set;
 		}
+
 		return Collections.emptySet();
 	}
 }

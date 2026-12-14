@@ -46,7 +46,7 @@ public class LassoSelection extends ShapeSelection {
         return new PathElement(this.points, color);
     }
     
-    public boolean contains(Point2d p) {
+    public boolean contains(double x, double y) {
         if (this.points.size() < 3) return false;
         this.path = new GeneralPath();
         Point2d p0 = this.points.get(0);
@@ -55,7 +55,7 @@ public class LassoSelection extends ShapeSelection {
             this.path.lineTo((float)point.x, (float)point.y);
         }
         this.path.closePath();
-        return this.path.contains(p.x, p.y);
+        return this.path.contains(x, y);
     }
 
     public void addPoint(Point2d p) {

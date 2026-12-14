@@ -30,6 +30,7 @@ import org.openscience.cdk.atomtype.CDKAtomTypeMatcher;
 import org.openscience.cdk.config.Elements;
 import org.openscience.cdk.config.Isotopes;
 import org.openscience.cdk.exception.CDKException;
+import org.openscience.cdk.exception.InvalidSmilesException;
 import org.openscience.cdk.geometry.GeometryUtil;
 import org.openscience.cdk.graph.ConnectivityChecker;
 import org.openscience.cdk.graph.Cycles;
@@ -54,8 +55,12 @@ import org.openscience.cdk.layout.AtomPlacer;
 import org.openscience.cdk.layout.RingPlacer;
 import org.openscience.cdk.layout.StructureDiagramGenerator;
 import org.openscience.cdk.renderer.elements.Bounds;
+import org.openscience.cdk.renderer.elements.IRenderingElement;
+import org.openscience.cdk.renderer.elements.TextElement;
 import org.openscience.cdk.renderer.selection.IChemObjectSelection;
 import org.openscience.cdk.sgroup.Sgroup;
+import org.openscience.cdk.silent.SilentChemObjectBuilder;
+import org.openscience.cdk.smiles.SmilesParser;
 import org.openscience.cdk.stereo.Projection;
 import org.openscience.cdk.stereo.StereoElementFactory;
 import org.openscience.cdk.tools.ILoggingTool;
@@ -71,6 +76,8 @@ import org.openscience.cdk.tools.manipulator.ReactionSetManipulator;
 import org.openscience.cdk.validate.ProblemMarker;
 import org.openscience.jchempaint.AtomBondSet;
 import org.openscience.jchempaint.RenderPanel;
+import org.openscience.jchempaint.TextBox;
+import org.openscience.jchempaint.action.AbbreviationAction;
 import org.openscience.jchempaint.controller.undoredo.AddAtomsAndBondsEdit;
 import org.openscience.jchempaint.controller.undoredo.AdjustBondOrdersEdit;
 import org.openscience.jchempaint.controller.undoredo.ChangeAtomSymbolEdit;
@@ -82,8 +89,10 @@ import org.openscience.jchempaint.controller.undoredo.ChangeValenceEdit;
 import org.openscience.jchempaint.controller.undoredo.CompoundEdit;
 import org.openscience.jchempaint.controller.undoredo.IUndoRedoFactory;
 import org.openscience.jchempaint.controller.undoredo.IUndoRedoable;
+import org.openscience.jchempaint.controller.undoredo.RemoveAtomsAndBondsEdit;
 import org.openscience.jchempaint.controller.undoredo.ReplaceAtomEdit;
 import org.openscience.jchempaint.controller.undoredo.SgroupEdits;
+import org.openscience.jchempaint.controller.undoredo.TextBoxEdits;
 import org.openscience.jchempaint.controller.undoredo.UndoRedoHandler;
 import org.openscience.jchempaint.renderer.BoundsCalculator;
 import org.openscience.jchempaint.renderer.IRenderer;
@@ -97,9 +106,12 @@ import javax.vecmath.Point2d;
 import javax.vecmath.Tuple2d;
 import javax.vecmath.Vector2d;
 import java.awt.Cursor;
+import java.awt.Font;
 import java.awt.Image;
 import java.awt.Point;
 import java.awt.Toolkit;
+import java.awt.font.FontRenderContext;
+import java.awt.geom.AffineTransform;
 import java.awt.geom.Rectangle2D;
 import java.io.IOException;
 import java.util.ArrayDeque;
@@ -114,6 +126,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
@@ -141,6 +154,8 @@ public class ControllerHub implements IMouseEventRelay, IChemModelRelay {
 
 	private static final ILoggingTool log = LoggingToolFactory.createLoggingTool(ControllerHub.class);
 	private IChemModel chemModel;
+
+	private final List<TextBox> textBoxes = new ArrayList<>();
 
 	private IControllerModel controllerModel;
 
@@ -184,7 +199,7 @@ public class ControllerHub implements IMouseEventRelay, IChemModelRelay {
 	/** Alternative input mode allow different actions when alt is held. */
 	private boolean altMode = false;
 
-    private Cursor rotateCursor;
+	private Cursor rotateCursor;
 
 	public ControllerHub(IControllerModel controllerModel, IRenderer renderer,
 			IChemModel chemModel, RenderPanel eventRelay,
@@ -433,12 +448,14 @@ public class ControllerHub implements IMouseEventRelay, IChemModelRelay {
 	}
 
 	public void setActiveDrawModule(IControllerModule activeDrawModule) {
+		if (this.activeDrawModule != null)
+			this.activeDrawModule.finish();
 		clearPhantoms();
 		if (activeDrawModule == null)
 			activeDrawModule = this.fallbackModule;
 		this.activeDrawModule = activeDrawModule;
-		for (int i = 0; i < changeModeListeners.size(); i++)
-			changeModeListeners.get(i).modeChanged(this.activeDrawModule);
+    for (IChangeModeListener changeModeListener : changeModeListeners)
+      changeModeListener.modeChanged(this.activeDrawModule);
 	}
 
 	// OK
@@ -1201,6 +1218,7 @@ public class ControllerHub implements IMouseEventRelay, IChemModelRelay {
 		return allSgroups;
 	}
 
+	@Override
 	public Collection<Sgroup> getSgroups(IAtom atom) {
 		if (atom == null)
 			return Collections.emptyList();
@@ -1601,7 +1619,6 @@ public class ControllerHub implements IMouseEventRelay, IChemModelRelay {
 		}
 	}
 
-
 	public void setSymbol(IAtom atom, String symbol) {
 		setSymbol(Collections.singletonList(atom), symbol, null);
 	}
@@ -1650,6 +1667,183 @@ public class ControllerHub implements IMouseEventRelay, IChemModelRelay {
 				}
 			}
 		}
+		edit.redo();
+		structurePropertiesChanged();
+		if (getUndoRedoHandler() != null) {
+			getUndoRedoHandler().postEdit(edit);
+		}
+	}
+
+	public void setAtomLabel(IAtom atom, String text) {
+		CompoundEdit edit = new CompoundEdit("Change atom to " + text);
+
+		Collection<Sgroup> removedSgroups = getSgroups(atom);
+		Sgroup.remove(chemModel, removedSgroups);
+		edit.add(SgroupEdits.remove(this, removedSgroups));
+
+		// also delete any connect hidden parts
+		AtomBondSet delSet = new AtomBondSet();
+		Set<IChemObject> hidden = AbstractSelectModule.collectHidden(atom);
+		for (IChemObject chemObj : hidden) {
+			if (chemObj instanceof IAtom) {
+				IAtom a = (IAtom) chemObj;
+				delSet.add(a);
+				IAtomContainer container = getContainer(a);
+				container.removeAtom(a);
+				if (container.isEmpty())
+					chemModel.getMoleculeSet().removeAtomContainer(container);
+			}
+		}
+
+		// abbreviation list takes priority,
+		// -Ac is acetyl and not Actinium,
+		// -Pr is propyl and not Praseodymium
+		// -Am is amyl
+		// -Ts is tosyl
+		List<IBond> visibleBonds = getBonds(atom).stream()
+														 								 .filter(b -> !b.is(IChemObject.HIDDEN))
+														 								 .collect(Collectors.toList());
+		String smi = LineFormulaParser.getSmiles(text,
+																						 visibleBonds);
+
+		if (smi != null) {
+			try {
+				SmilesParser smipar = new SmilesParser(SilentChemObjectBuilder.getInstance());
+				IAtomContainer group = smipar.parseSmiles(smi);
+				new StructureDiagramGenerator().generateCoordinates(group);
+
+				// invariant first atom is the attachment
+				IAtom attachTo = group.getAtom(1);
+				GeometryUtil.translate2D(group,
+																 atom.getPoint2d().x - attachTo.getPoint2d().x,
+																 atom.getPoint2d().y - attachTo.getPoint2d().y);
+				IAtom other = visibleBonds.get(0).getOther(atom);
+				IAtom attachPoint = group.getAtom(0);
+				Vector2d u = new Vector2d(attachPoint.getPoint2d().x - attachTo.getPoint2d().x,
+																	attachPoint.getPoint2d().y - attachTo.getPoint2d().y);
+				Vector2d v = new Vector2d(other.getPoint2d().x - atom.getPoint2d().x,
+																	other.getPoint2d().y - atom.getPoint2d().y);
+				double rotate = Math.atan2(u.x * v.y - u.y * v.x,
+																	 u.x * v.x + u.y * v.y);
+				GeometryUtil.rotate(group, attachTo.getPoint2d(), rotate);
+				group.removeAtom(attachPoint);
+
+				// merge into the existing container
+				AtomBondSet addSet = new AtomBondSet();
+
+				IAtomContainer target = getContainer(atom);
+				target.add(group);
+				for (IAtom a : group.atoms()) {
+					addSet.add(target.getAtom(target.indexOf(a)));
+				}
+				for (IBond b : group.bonds()) {
+					addSet.add(target.getBond(target.indexOf(b)));
+				}
+				attachTo = target.getAtom(target.indexOf(attachTo));
+
+				delSet.add(atom);
+				target.removeAtom(atom);
+				for (IBond bond : visibleBonds) {
+					delSet.add(bond);
+					IBond newBond;
+					if (bond.getBegin().equals(other)) {
+						newBond = target.newBond(other, attachTo, bond.getOrder());
+					} else {
+						newBond = target.newBond(attachTo, other, bond.getOrder());
+					}
+					newBond.setDisplay(bond.getDisplay());
+					addSet.add(newBond);
+					target.removeBond(bond);
+				}
+
+				Sgroup sgroup = AbbreviationAction.create(chemModel,
+																									addSet.atoms(),
+																									text);
+				Sgroup.add(target, sgroup);
+				edit.add(new RemoveAtomsAndBondsEdit(chemModel,
+																						 delSet,
+																						 "",
+																						 this));
+				edit.add(new AddAtomsAndBondsEdit(chemModel,
+																					addSet,
+																					null,
+																					"",
+																					this));
+				edit.add(SgroupEdits.add(this, Collections.singleton(sgroup)));
+
+				updateAtom(attachTo);
+				structurePropertiesChanged();
+				if (getUndoRedoHandler() != null) {
+					getUndoRedoHandler().postEdit(edit);
+				}
+				return;
+			} catch (CDKException e) {
+        throw new RuntimeException(e);
+      }
+    }
+
+		LineFormulaParser.Result result = LineFormulaParser.parseSimple(text);
+
+		if (result == null) {
+			// make the atom a pseudo lable
+			result = new LineFormulaParser.Result();
+			result.label = text;
+		}
+
+		boolean swap = atom instanceof IPseudoAtom || result.elem == 0;
+
+		if (swap) {
+			IAtom newAtom;
+			if (result.elem == 0) {
+				newAtom = makePseudoAtom(result.label, null);
+			} else {
+				newAtom = atom.getBuilder().newAtom();
+				newAtom.setMassNumber(result.mass);
+				newAtom.setAtomicNumber(result.elem);
+				newAtom.setImplicitHydrogenCount(result.hydrogenCount);
+				newAtom.setFormalCharge(result.charge);
+			}
+			newAtom.setPoint2d(atom.getPoint2d());
+			edit.add(new ReplaceAtomEdit(this.getIChemModel(),
+																	 atom,
+																	 newAtom,
+																	 "Change atom to " + text,
+																	 this));
+			if (!Objects.equals(atom.getMassNumber(), result.mass)) {
+				edit.add(new ChangeIsotopeEdit(atom,
+																			 atom.getMassNumber(), result.mass,
+																			 "Change Mass Number to " + result.mass));
+			}
+		} else {
+
+			if (!delSet.isEmpty()) {
+				edit.add(new RemoveAtomsAndBondsEdit(chemModel,
+																						 delSet,
+																						 "",
+																						 this));
+			}
+
+			if (!Objects.equals(result.elem, atom.getAtomicNumber())) {
+				edit.add(new ChangeAtomSymbolEdit(atom, atom.getSymbol(),
+																					Elements.ofNumber(result.elem).symbol(),
+																					this));
+			}
+			if (result.hydrogenCount != null) {
+				Integer valency = getExplicitValence(atom) + result.hydrogenCount;
+				edit.add(new ChangeValenceEdit(atom, atom.getValency(), valency, null, this));
+			} else {
+				if (atom.getValency() != null)
+					edit.add(new ChangeValenceEdit(atom, atom.getValency(), null, null, this));
+			}
+			if (!Objects.equals(atom.getFormalCharge(), result.charge))
+				edit.add(new ChangeChargeEdit(atom, atom.getFormalCharge(), result.charge, null, this));
+			if (!Objects.equals(atom.getMassNumber(), result.mass))
+				edit.add(new ChangeIsotopeEdit(atom, atom.getMassNumber(), result.mass, null));
+
+			// FIXME?
+			// 	edit.add(cycleValence(atom));
+		}
+
 		edit.redo();
 		structurePropertiesChanged();
 		if (getUndoRedoHandler() != null) {
@@ -2748,6 +2942,16 @@ public class ControllerHub implements IMouseEventRelay, IChemModelRelay {
 		return bestClosestAtom;
 	}
 
+	@Override
+	public TextBox getTextBox(Point2d p) {
+		for (TextBox textBox : textBoxes) {
+			if (textBox.b != null &&
+					textBox.b.contains(p))
+				return textBox;
+		}
+		return null;
+	}
+
 	// OK
 	/*
 	 * (non-Javadoc)
@@ -2996,14 +3200,12 @@ public class ControllerHub implements IMouseEventRelay, IChemModelRelay {
 	public void replaceAtomWithoutUndo(IAtom newAtom, IAtom oldAtom) {
 		IAtomContainer container = ChemModelManipulator.getRelevantAtomContainer(chemModel, oldAtom);
 		AtomContainerManipulator.replaceAtomByAtom(container, oldAtom, newAtom);
-
 		// sync the highlight/hot atom
 		if (Objects.equals(oldAtom,
 						   getRenderer().getRenderer2DModel().getHighlightedAtom())) {
 			getRenderer().getRenderer2DModel()
 						 .setHighlighted(container.getAtom(container.indexOf(newAtom)));
 		}
-
 		updateAtom(newAtom);
 		structureChanged();
 	}
@@ -3333,13 +3535,13 @@ public class ControllerHub implements IMouseEventRelay, IChemModelRelay {
 		return true;
 	}
 
-	public AtomBondSet deleteFragment(AtomBondSet selected, boolean all) {
+	public IUndoRedoable deleteFragment(AtomBondSet selected, boolean all) {
 
 		AtomBondSet change = new AtomBondSet();
 		AtomBondSet remove = new AtomBondSet();
 
 		if (rGroupHandler != null && !rGroupHandler.checkRGroupOkayForDelete(selected, this))
-			return remove;
+			return null;
 
 		// any select bonds will be removed as well as any bonds connected to
 		// carbon atoms
@@ -3412,12 +3614,11 @@ public class ControllerHub implements IMouseEventRelay, IChemModelRelay {
 		if (undoredofactory != null && undoredohandler != null) {
 			edits.add(SgroupEdits.remove(this, sgroups));
 			edits.add(undoredofactory.getRemoveAtomsAndBondsEdit(chemModel, remove, "Erase", this));
-			undoredohandler.postEdit(new CompoundEdit("Erase", edits));
 		}
 
 		adjustRgroup();
 		structureChanged();
-		return remove;
+		return new CompoundEdit("Delete", edits);
 	}
 
 	public static void removeEmptyContainers(IChemModel chemModel) {
@@ -4031,7 +4232,7 @@ public class ControllerHub implements IMouseEventRelay, IChemModelRelay {
 	 * @param cursor One of the constants from java.awt.Cursor.
 	 */
 	public void setCursor(int cursor) {
-		eventRelay.setCursor(new Cursor(cursor));
+		eventRelay.setCursor(Cursor.getPredefinedCursor(cursor));
 	}
 
 	public void setCursor(CursorType type) {
@@ -4068,6 +4269,9 @@ public class ControllerHub implements IMouseEventRelay, IChemModelRelay {
 				break;
 			case RESIZE_NW:
 				setCursor(Cursor.NW_RESIZE_CURSOR);
+				break;
+			case TEXT:
+				setCursor(Cursor.TEXT_CURSOR);
 				break;
 		}
 	}
@@ -4215,6 +4419,98 @@ public class ControllerHub implements IMouseEventRelay, IChemModelRelay {
 	@Override
 	public void snapAtomsToGuides(Iterable<IAtom> atoms) {
 		eventRelay.snapAtoms(atoms);
+	}
+
+	@Override
+	public List<TextBox> getTextBoxes() {
+		return Collections.unmodifiableList(textBoxes);
+	}
+
+	private Bounds calcBounds(Point2d p, String text) {
+		JChemPaintRendererModel model = getRenderer().getRenderer2DModel();
+		final double scale = model.getScale() * model.getZoomFactor();
+
+		// TODO get font from the renderer!
+		Font font = new Font("Arial", Font.PLAIN, 15);
+
+		System.err.println(eventRelay.getRenderer().getFont());
+
+		FontRenderContext frc = new FontRenderContext(new AffineTransform(),
+																									false,
+																									false);
+		Rectangle2D rect = font.getStringBounds(text, frc);
+
+		double w = rect.getWidth() / scale;
+		double h = rect.getHeight() / scale;
+		return new Bounds(p.x, p.y - h / 2, p.x + w, p.y + h / 2);
+	}
+
+	@Override
+	public void addText(Point2d p, String text) {
+		Bounds b = calcBounds(p, text);
+		IUndoRedoable edit = add(Collections.singletonList(new TextBox(b, text)));
+		if (getUndoRedoHandler() != null)
+			getUndoRedoHandler().postEdit(edit);
+	}
+
+	@Override
+	public IUndoRedoable updateText(TextBox tBox, String text) {
+		String oldText = tBox.text;
+		tBox.text = text;
+		tBox.clear(IChemObject.HIDDEN);
+		tBox.b = calcBounds(tBox.getPoint2d(), text);
+		return TextBoxEdits.text(this, tBox, oldText, text);
+	}
+
+	@Override
+	public IUndoRedoable add(Iterable<TextBox> textBoxesToAdd) {
+		for (TextBox textBox : textBoxesToAdd)
+			this.textBoxes.add(textBox);
+		return TextBoxEdits.add(this, textBoxesToAdd);
+	}
+
+	@Override
+	public IUndoRedoable delete(Iterable<TextBox> textBoxesToRemove) {
+		for (TextBox textBox : textBoxesToRemove)
+			this.textBoxes.remove(textBox);
+		return TextBoxEdits.delete(this, textBoxesToRemove);
+	}
+
+	public List<IRenderingElement> getExtraRenderElements() {
+		List<IRenderingElement> res = new ArrayList<>();
+		for (TextBox tBox : getTextBoxes()) {
+			if (tBox.is(IChemObject.HIDDEN))
+				continue;
+			res.add(new TextElement(tBox.getPoint2d().x,
+															tBox.getPoint2d().y,
+															tBox.text,
+															null, // null = use the current foreground
+															null,
+															TextElement.Align.Left));
+		}
+		return res;
+	}
+
+	public IRenderingElement getActiveRenderingElement() {
+		return activeDrawModule.getRenderingElement();
+	}
+
+	public boolean keyPressed(int code, char ch) {
+		if (activeDrawModule != null)
+			return activeDrawModule.keyPressed(code, ch);
+		return false;
+	}
+
+	public boolean keyTyped(int code, char ch) {
+		if (activeDrawModule != null)
+			return activeDrawModule.keyTyped(code, ch);
+		return false;
+	}
+
+	public boolean keyReleased(int code, char ch) {
+		if (activeDrawModule != null)
+			return activeDrawModule.keyRelease(code, ch);
+		return false;
 	}
 }
 

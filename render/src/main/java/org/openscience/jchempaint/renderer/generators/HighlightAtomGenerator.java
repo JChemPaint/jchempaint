@@ -54,7 +54,7 @@ public class HighlightAtomGenerator extends BasicAtomGenerator {
             double radius = jcpModel.getHighlightDistance() / jcpModel.getScale();
             radius /= 1.5;
             boolean filled = jcpModel.getHighlightShapeFilled();
-            Color highlightColor = jcpModel.getHoverOverColor(); 
+            Color highlightColor = jcpModel.getHoverOverColor();
             return new OvalElement(p.x, p.y, radius, filled, highlightColor);
         }
         

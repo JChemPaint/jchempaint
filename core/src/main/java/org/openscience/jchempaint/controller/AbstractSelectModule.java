@@ -25,8 +25,10 @@ import java.awt.event.MouseEvent;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayDeque;
+import java.util.Collection;
 import java.util.Deque;
 import java.util.HashSet;
+import java.util.Queue;
 import java.util.Set;
 
 import javax.vecmath.Point2d;
@@ -34,9 +36,10 @@ import javax.vecmath.Point2d;
 import org.openscience.cdk.interfaces.IAtom;
 import org.openscience.cdk.interfaces.IBond;
 import org.openscience.cdk.interfaces.IChemObject;
-import org.openscience.cdk.renderer.elements.RectangleElement;
+import org.openscience.cdk.renderer.elements.Bounds;
 import org.openscience.cdk.renderer.selection.AbstractSelection;
 import org.openscience.cdk.renderer.selection.AtomBondSelection;
+import org.openscience.cdk.renderer.selection.ChemObjSelection;
 import org.openscience.jchempaint.renderer.BoundsCalculator;
 import org.openscience.jchempaint.renderer.JChemPaintRendererModel;
 import org.openscience.cdk.renderer.selection.IChemObjectSelection;
@@ -101,10 +104,9 @@ public abstract class AbstractSelectModule extends ControllerModuleAdapter {
 
     @Override
     public void mouseDrag(Point2d from, Point2d to, int modifiers) {
-
         boolean shiftPressed = (modifiers & MouseEvent.SHIFT_DOWN_MASK) != 0;
 
-        Rectangle2D bounds = null;
+        Bounds bounds = null;
         boolean inSelectionCircle = false;
         JChemPaintRendererModel model = chemModelRelay.getRenderer().getRenderer2DModel();
         IChemObjectSelection sel = model.getSelection();
@@ -123,7 +125,7 @@ public abstract class AbstractSelectModule extends ControllerModuleAdapter {
                                 && sel.isFilled();
             }
             if (!isAllSelected && sel != null && sel.isFilled()) {
-                bounds = BoundsCalculator.calculateBounds(sel.getConnectedAtomContainer());
+                bounds = chemModelRelay.getRenderer().getRenderer2DModel().getSelectionBounds();
                 closestAtom = getClosestSelAtom(startPoint);
                 closestBond = getClosestSelBond(startPoint);
             }
@@ -137,7 +139,7 @@ public abstract class AbstractSelectModule extends ControllerModuleAdapter {
             //else we start a new selection
             if ((inSelectionCircle || isAllSelected
                  || (bounds != null
-                     && bounds.contains(new Point2D.Double(startPoint.x, startPoint.y))))) {
+                     && bounds.contains(startPoint)))) {
                 IControllerModule newActiveModule = new MoveModule(this.chemModelRelay, this);
                 newActiveModule.setID("move");
                 chemModelRelay.setActiveDrawModule(newActiveModule);
@@ -152,6 +154,7 @@ public abstract class AbstractSelectModule extends ControllerModuleAdapter {
 
         this.selection.addPoint(to);
         this.selection.select(chemModelRelay.getIChemModel());
+        this.selection.select(chemModelRelay.getTextBoxes());
         if (shiftPressed)
             this.selection.difference(currentSelection);
 
@@ -165,7 +168,6 @@ public abstract class AbstractSelectModule extends ControllerModuleAdapter {
     }
 
     public static void showMouseCursor(Point2d p, IChemModelRelay chemModelRelay) {
-
 
         IChemModelRelay.CursorType cursor = getSelectionControlType(p, chemModelRelay);
         if (cursor != IChemModelRelay.CursorType.DEFAULT) {
@@ -218,7 +220,7 @@ public abstract class AbstractSelectModule extends ControllerModuleAdapter {
 
     protected static IChemModelRelay.CursorType getSelectionControlType(Point2d p, IChemModelRelay relay) {
         JChemPaintRendererModel jcpModel = relay.getRenderer().getRenderer2DModel();
-        RectangleElement rect = jcpModel.getSelectionBounds();
+        Bounds rect = jcpModel.getSelectionBounds();
         if (rect == null)
             return IChemModelRelay.CursorType.DEFAULT;
         long numVisible = jcpModel.getSelection()
@@ -226,11 +228,12 @@ public abstract class AbstractSelectModule extends ControllerModuleAdapter {
                                   .stream()
                                   .filter(a -> !a.is(IChemObject.HIDDEN))
                                   .count();
-        if (rect.width <= 0.001 || rect.height >= -0.001 ||
+        if (rect.width() <= 0.001 || Math.abs(rect.height()) <= 0.001 ||
             numVisible == 1)
             return IChemModelRelay.CursorType.DEFAULT;
 
         double hgDist = (jcpModel.getHighlightDistance() / jcpModel.getScale() / jcpModel.getZoomFactor());
+        hgDist /= 2;
 
         Point2d rotateControl = jcpModel.getSelectionRotateControl();
         if (rotateControl != null &&
@@ -240,17 +243,15 @@ public abstract class AbstractSelectModule extends ControllerModuleAdapter {
         // do the point testing towards the outside of the rect, basically we
         // expand by half the highlight distance, this allows single bonds to
         // still be controlled
-        rect = new RectangleElement(rect.xCoord - hgDist / 2,
-                                    rect.yCoord + hgDist / 2,
-                                    rect.width + hgDist,
-                                    rect.height - hgDist,
-                                    false,
-                                    rect.color);
+        rect = new Bounds(rect.minX - hgDist / 2,
+                          rect.minY + hgDist / 2,
+                          rect.maxX + hgDist / 2,
+                          rect.maxY + hgDist / 2);
 
-        Point2d nw = new Point2d(rect.xCoord, rect.yCoord);
-        Point2d ne = new Point2d(rect.xCoord + rect.width, rect.yCoord);
-        Point2d sw = new Point2d(rect.xCoord, rect.yCoord + rect.height);
-        Point2d se = new Point2d(rect.xCoord + rect.width, rect.yCoord + rect.height);
+        Point2d nw = new Point2d(rect.minX, rect.maxY);
+        Point2d ne = new Point2d(rect.maxX, rect.maxY);
+        Point2d sw = new Point2d(rect.minX, rect.minY);
+        Point2d se = new Point2d(rect.maxX, rect.minY);
         if (p.distance(sw) <= hgDist)
             return IChemModelRelay.CursorType.RESIZE_SW;
         if (p.distance(se) <= hgDist)
@@ -260,10 +261,10 @@ public abstract class AbstractSelectModule extends ControllerModuleAdapter {
         if (p.distance(nw) <= hgDist)
             return IChemModelRelay.CursorType.RESIZE_NW;
 
-        Point2d n = new Point2d(rect.xCoord + (rect.width / 2), rect.yCoord);
-        Point2d e = new Point2d(rect.xCoord + rect.width, rect.yCoord + (rect.height / 2));
-        Point2d s = new Point2d(rect.xCoord + (rect.width / 2), rect.yCoord + rect.height);
-        Point2d w = new Point2d(rect.xCoord, rect.yCoord + (rect.height / 2));
+        Point2d n = new Point2d(rect.centerX(), rect.minY);
+        Point2d e = new Point2d(rect.minX, rect.centerY());
+        Point2d s = new Point2d(rect.centerX(), rect.maxY);
+        Point2d w = new Point2d(rect.maxX, rect.centerY());
         if (p.distance(n) <= hgDist)
             return IChemModelRelay.CursorType.RESIZE_N;
         if (p.distance(e) <= hgDist)
@@ -285,11 +286,14 @@ public abstract class AbstractSelectModule extends ControllerModuleAdapter {
 
             // there was no mouse drag so we need to do the selection logic here
 
-            IAtom closestAtom = chemModelRelay.getClosestAtom(p);
-            IBond closestBond = chemModelRelay.getClosestBond(p);
-            IChemObject singleSelection = getHighlighted(p,
-                                                         closestAtom,
-                                                         closestBond);
+            // currently non-chemical objects are not points or lines so trump
+            // any atom/bond
+            IChemObject singleSelection = chemModelRelay.getTextBox(p);
+            if (singleSelection == null) {
+                IAtom closestAtom = chemModelRelay.getClosestAtom(p);
+                IBond closestBond = chemModelRelay.getClosestBond(p);
+                singleSelection = getHighlighted(p, closestAtom, closestBond);
+            }
 
             IChemObjectSelection currentSelection = chemModelRelay.getRenderer().getRenderer2DModel().getSelection();
             IChemObjectSelection sel = null;
@@ -306,14 +310,10 @@ public abstract class AbstractSelectModule extends ControllerModuleAdapter {
                 if (singleSelection == null) {
                     selection.clear();
                     sel = AbstractSelection.EMPTY_SELECTION;
-                } else if (singleSelection instanceof IAtom) {
+                } else {
                     chemModelRelay.getRenderer().getRenderer2DModel()
                                   .setHighlighted(singleSelection);
-                    sel = new SingleSelection<>((IAtom) singleSelection);
-                } else if (singleSelection instanceof IBond) {
-                    chemModelRelay.getRenderer().getRenderer2DModel()
-                                  .setHighlighted(singleSelection);
-                    sel = new SingleSelection<>((IBond) singleSelection);
+                    sel = new SingleSelection<>(singleSelection);
                 }
             }
             if (sel != null)
@@ -321,7 +321,9 @@ public abstract class AbstractSelectModule extends ControllerModuleAdapter {
             else
                 this.chemModelRelay.select(includeHidden(selection));
         } else {
+            this.selection.clear();
             this.selection.select(chemModelRelay.getIChemModel());
+            this.selection.select(chemModelRelay.getTextBoxes());
             if (shiftPressed)
                 this.selection.difference(currentSelection);
             this.chemModelRelay.select(includeHidden(selection));
@@ -342,14 +344,11 @@ public abstract class AbstractSelectModule extends ControllerModuleAdapter {
      * Expand the selection to include any connected atom/bonds that are hidden
      */
     private static IChemObjectSelection includeHidden(IChemObjectSelection selection) {
-        AtomBondSelection expanded = new AtomBondSelection();
-        for (IBond bond : selection.elements(IBond.class)) {
-            expanded.select(bond);
+        ChemObjSelection expanded = new ChemObjSelection();
+        for (IChemObject obj : selection.elements(IChemObject.class)) {
+            expanded.select(obj);
         }
-        for (IAtom atom : selection.elements(IAtom.class))
-            expanded.select(atom);
 
-        Set<IChemObject> hidden = new HashSet<>();
 
         /* starting from the visible atoms collecting any connected hidden
            atoms (and bonds) using a flood fill */
@@ -358,21 +357,32 @@ public abstract class AbstractSelectModule extends ControllerModuleAdapter {
             if (!a.is(IChemObject.HIDDEN))
                 queue.add(a);
         }
+        Set<IChemObject> hidden = collectHidden(queue);
+        for (IChemObject a : hidden)
+            expanded.select(a);
+        return expanded;
+    }
+
+    static Set<IChemObject> collectHidden(IAtom a) {
+        Deque<IAtom> queue = new ArrayDeque<>();
+        queue.add(a);
+        return collectHidden(queue);
+    }
+
+    static Set<IChemObject> collectHidden(Deque<IAtom> queue) {
+        Set<IChemObject> result = new HashSet<>();
         while (!queue.isEmpty()) {
             IAtom atom = queue.poll();
             for (IBond bond : atom.bonds()) {
                 if (bond.is(IChemObject.HIDDEN)) {
-                    hidden.add(bond);
+                    result.add(bond);
                     IAtom nbor = bond.getOther(atom);
-                    if (nbor.is(IChemObject.HIDDEN) && hidden.add(nbor))
+                    if (nbor.is(IChemObject.HIDDEN) && result.add(nbor))
                         queue.push(nbor);
                 }
             }
         }
-
-        for (IChemObject a : hidden)
-            expanded.select(a);
-        return expanded;
+        return result;
     }
 
     @Override
@@ -382,13 +392,22 @@ public abstract class AbstractSelectModule extends ControllerModuleAdapter {
 
     @Override
     public void mouseClickedDouble(Point2d p, int modifiers) {
-        IAtom closestAtom = chemModelRelay.getClosestAtom(p);
-        IBond closestBond = chemModelRelay.getClosestBond(p);
-        IChemObject singleSelection = getHighlighted(p, closestAtom, closestBond);
-        if (singleSelection instanceof IAtom)
-            chemModelRelay.selectFragment((IAtom)singleSelection);
-        else if (singleSelection instanceof IBond)
-            chemModelRelay.selectFragment((IBond)singleSelection);
+        if (chemModelRelay.getTextBox(p) != null) {
+            EnterTextModule enterText = new EnterTextModule(chemModelRelay,
+                                                            this);
+            enterText.setID("entertext");
+            chemModelRelay.select(new LogicalSelection(LogicalSelection.Type.NONE));
+            chemModelRelay.setActiveDrawModule(enterText);
+            enterText.mouseClickedUp(p, modifiers);
+        } else {
+            IAtom closestAtom = chemModelRelay.getClosestAtom(p);
+            IBond closestBond = chemModelRelay.getClosestBond(p);
+            IChemObject singleSelection = getHighlighted(p, closestAtom, closestBond);
+            if (singleSelection instanceof IAtom)
+                chemModelRelay.selectFragment((IAtom) singleSelection);
+            else if (singleSelection instanceof IBond)
+                chemModelRelay.selectFragment((IBond) singleSelection);
+        }
         chemModelRelay.updateView();
     }
 }

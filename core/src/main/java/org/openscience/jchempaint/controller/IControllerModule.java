@@ -24,6 +24,8 @@
  */
 package org.openscience.jchempaint.controller;
 
+import org.openscience.cdk.renderer.elements.IRenderingElement;
+
 import javax.vecmath.Point2d;
 
 /**
@@ -101,4 +103,55 @@ public interface IControllerModule {
 	 * and we want to change what the phantom atoms are doing.
 	 */
 	void updateView();
+
+	/**
+	 * Finish any edit operations before switching to a new module.
+	 */
+	default void finish() {
+
+	}
+
+	/**
+	 * Reset any state of the module, used
+	 */
+	default void reset() {
+
+	}
+
+	default IRenderingElement getRenderingElement() {
+		return null;
+	}
+
+	/**
+	 * Handle key pressed events (optional).
+	 *
+	 * @param code the code
+	 * @param ch the character
+	 * @return if the character was consumed or not.
+	 */
+	default boolean keyPressed(int code, char ch) {
+		return false;
+	}
+
+	/**
+	 * Handle key released events (optional).
+	 *
+	 * @param code the code
+	 * @param ch the character
+	 * @return if the character was consumed or not.
+	 */
+	default boolean keyRelease(int code, char ch) {
+		return false;
+	}
+
+	/**
+	 * Handle key typed events (optional).
+	 *
+	 * @param code the code
+	 * @param ch the character
+	 * @return if the character was consumed or not.
+	 */
+	default boolean keyTyped(int code, char ch) {
+		return false;
+	}
 }

@@ -57,7 +57,8 @@ public class CompoundEdit implements IUndoRedoable {
     }
 
     public void add(IUndoRedoable edit) {
-        this.edits.add(edit);
+        if (edit != null)
+            this.edits.add(edit);
     }
 
     public String description() {
