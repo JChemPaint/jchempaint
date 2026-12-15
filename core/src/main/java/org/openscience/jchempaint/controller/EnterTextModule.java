@@ -105,6 +105,7 @@ public class EnterTextModule extends ControllerModuleAdapter {
           chemModelRelay.addText(new Point2d(input.x,
                                              input.y),
                                  newText);
+          chemModelRelay.fireStructureChangedEvent(); // ensure undo activates
         }
       } else if (input.target != null) {
         // text box is empty so we delete it
