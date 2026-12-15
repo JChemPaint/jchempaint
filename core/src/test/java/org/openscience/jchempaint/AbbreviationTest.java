@@ -46,8 +46,8 @@ public class AbbreviationTest extends AbstractUITest {
 
     @BeforeClass
     public static void setup() {
-        robot.settings().delayBetweenEvents(20);
-        robot.settings().eventPostingDelay(20);
+        robot.settings().delayBetweenEvents(40);
+        robot.settings().eventPostingDelay(40);
     }
 
     private void setupAbbreiviationMol() {
