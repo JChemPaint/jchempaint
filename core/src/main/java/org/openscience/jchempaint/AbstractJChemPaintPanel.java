@@ -205,7 +205,7 @@ public abstract class AbstractJChemPaintPanel extends JPanel{
 	public String getSmiles() {
         try {
             return CreateSmilesAction.getSmiles(getChemModel());
-        } catch (CDKException | IOException e) {
+        } catch (CDKException e) {
             announceError(e);
             return "";
         }
