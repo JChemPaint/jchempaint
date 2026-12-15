@@ -72,24 +72,6 @@ public class LogicalSelection implements IChemObjectSelection {
         return null;
     }
 
-    public IAtomContainer getConnectedAtomContainer() {
-        IAtomContainer result = null;
-        for (IAtom atom : elements(IAtom.class)) {
-            if (result == null) result = atom.getBuilder().newAtomContainer();
-            result.addAtom(atom);
-        }
-
-        if (result != null) {
-            for (IBond bond : elements(IBond.class)) {
-                if (result.contains(bond.getBegin()) &&
-                    result.contains(bond.getEnd()))
-                    result.addBond(bond);
-            }
-        }
-
-        return result;
-    }
-
     public boolean isFilled() {
         return !this.selected.isEmpty();
     }
