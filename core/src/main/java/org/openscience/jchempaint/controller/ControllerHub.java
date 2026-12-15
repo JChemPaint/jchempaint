@@ -4216,5 +4216,46 @@ public class ControllerHub implements IMouseEventRelay, IChemModelRelay {
 	public void snapAtomsToGuides(Iterable<IAtom> atoms) {
 		eventRelay.snapAtoms(atoms);
 	}
+	public List<IRenderingElement> getExtraRenderElements() {
+		List<IRenderingElement> res = new ArrayList<>();
+		for (TextBox tBox : getTextBoxes()) {
+			if (tBox.is(IChemObject.HIDDEN))
+				continue;
+			res.add(new TextElement(tBox.getPoint2d().x,
+															tBox.getPoint2d().y,
+															tBox.text,
+															null, // null = use the current foreground
+															null,
+															TextElement.Align.Left));
+		}
+		return res;
+	}
+
+	public IRenderingElement getActiveRenderingElement() {
+		return activeDrawModule.getRenderingElement();
+	}
+
+	public boolean keyPressed(int code, char ch) {
+		if (activeDrawModule != null)
+			return activeDrawModule.keyPressed(code, ch);
+		return false;
+	}
+
+	public boolean keyTyped(int code, char ch) {
+		if (activeDrawModule != null)
+			return activeDrawModule.keyTyped(code, ch);
+		return false;
+	}
+
+	public boolean keyReleased(int code, char ch) {
+		if (activeDrawModule != null)
+			return activeDrawModule.keyRelease(code, ch);
+		return false;
+	}
+
+	@Override
+	public Font getFont() {
+		return eventRelay.getRenderer().getCurrentFont();
+	}
 }
 

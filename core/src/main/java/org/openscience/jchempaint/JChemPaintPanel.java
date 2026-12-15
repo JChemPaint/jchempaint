@@ -38,14 +38,11 @@ import org.openscience.cdk.interfaces.IPseudoAtom;
 import org.openscience.cdk.renderer.selection.AbstractSelection;
 import org.openscience.cdk.tools.manipulator.ChemModelManipulator;
 import org.openscience.jchempaint.application.JChemPaint;
-import org.openscience.jchempaint.controller.AddBondDragModule;
-import org.openscience.jchempaint.controller.AddRingModule;
 import org.openscience.jchempaint.controller.ControllerHub;
 import org.openscience.jchempaint.controller.IChangeModeListener;
 import org.openscience.jchempaint.controller.IChemModelEventRelayHandler;
 import org.openscience.jchempaint.controller.IControllerModule;
 import org.openscience.jchempaint.controller.MoveModule;
-import org.openscience.jchempaint.renderer.JChemPaintRendererModel;
 
 import javax.swing.JButton;
 import javax.swing.JFrame;
@@ -296,9 +293,12 @@ public class JChemPaintPanel extends AbstractJChemPaintPanel implements
      * @see java.awt.event.KeyListener#keyPressed(java.awt.event.KeyEvent)
      */
     public void keyPressed(KeyEvent e) {
-
-        JChemPaintRendererModel model = renderPanel.getRenderer().getRenderer2DModel();
         ControllerHub relay = renderPanel.getHub();
+
+        if (relay.keyPressed(e.getKeyCode(), e.getKeyChar())) {
+            e.consume();
+            return;
+        }
 
         if (relay.setAltInputMode(((e.getModifiersEx() & KeyEvent.ALT_DOWN_MASK) != 0))) {
             IControllerModule module = this.get2DHub().getActiveDrawModule();
@@ -315,6 +315,12 @@ public class JChemPaintPanel extends AbstractJChemPaintPanel implements
      */
     public void keyReleased(KeyEvent e) {
         ControllerHub relay = renderPanel.getHub();
+
+        if (relay.keyReleased(e.getKeyCode(), e.getKeyChar())) {
+            e.consume();
+            return;
+        }
+
         boolean changed = relay.setAltInputMode(!((e.getModifiersEx() & KeyEvent.ALT_DOWN_MASK) == 0));
         if (changed) {
             this.get2DHub().updateView();
@@ -327,7 +333,11 @@ public class JChemPaintPanel extends AbstractJChemPaintPanel implements
     /* (non-Javadoc)
      * @see java.awt.event.KeyListener#keyTyped(java.awt.event.KeyEvent)
      */
-    public void keyTyped(KeyEvent arg0) {
+    public void keyTyped(KeyEvent e) {
+        if (!Character.isISOControl(e.getKeyChar()) &&
+            renderPanel.getHub().keyTyped(e.getKeyCode(), e.getKeyChar())) {
+            e.consume();
+        }
     }
 
     /* (non-Javadoc)
