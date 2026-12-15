@@ -54,8 +54,12 @@ import org.openscience.cdk.layout.AtomPlacer;
 import org.openscience.cdk.layout.RingPlacer;
 import org.openscience.cdk.layout.StructureDiagramGenerator;
 import org.openscience.cdk.renderer.elements.Bounds;
+import org.openscience.cdk.renderer.elements.IRenderingElement;
+import org.openscience.cdk.renderer.elements.TextElement;
 import org.openscience.cdk.renderer.selection.IChemObjectSelection;
 import org.openscience.cdk.sgroup.Sgroup;
+import org.openscience.cdk.silent.SilentChemObjectBuilder;
+import org.openscience.cdk.smiles.SmilesParser;
 import org.openscience.cdk.stereo.Projection;
 import org.openscience.cdk.stereo.StereoElementFactory;
 import org.openscience.cdk.tools.ILoggingTool;
@@ -71,6 +75,8 @@ import org.openscience.cdk.tools.manipulator.ReactionSetManipulator;
 import org.openscience.cdk.validate.ProblemMarker;
 import org.openscience.jchempaint.AtomBondSet;
 import org.openscience.jchempaint.RenderPanel;
+import org.openscience.jchempaint.TextBox;
+import org.openscience.jchempaint.action.AbbreviationAction;
 import org.openscience.jchempaint.controller.undoredo.AddAtomsAndBondsEdit;
 import org.openscience.jchempaint.controller.undoredo.AdjustBondOrdersEdit;
 import org.openscience.jchempaint.controller.undoredo.ChangeAtomSymbolEdit;
@@ -82,8 +88,10 @@ import org.openscience.jchempaint.controller.undoredo.ChangeValenceEdit;
 import org.openscience.jchempaint.controller.undoredo.CompoundEdit;
 import org.openscience.jchempaint.controller.undoredo.IUndoRedoFactory;
 import org.openscience.jchempaint.controller.undoredo.IUndoRedoable;
+import org.openscience.jchempaint.controller.undoredo.RemoveAtomsAndBondsEdit;
 import org.openscience.jchempaint.controller.undoredo.ReplaceAtomEdit;
 import org.openscience.jchempaint.controller.undoredo.SgroupEdits;
+import org.openscience.jchempaint.controller.undoredo.TextBoxEdits;
 import org.openscience.jchempaint.controller.undoredo.UndoRedoHandler;
 import org.openscience.jchempaint.renderer.BoundsCalculator;
 import org.openscience.jchempaint.renderer.IRenderer;
@@ -97,9 +105,12 @@ import javax.vecmath.Point2d;
 import javax.vecmath.Tuple2d;
 import javax.vecmath.Vector2d;
 import java.awt.Cursor;
+import java.awt.Font;
 import java.awt.Image;
 import java.awt.Point;
 import java.awt.Toolkit;
+import java.awt.font.FontRenderContext;
+import java.awt.geom.AffineTransform;
 import java.awt.geom.Rectangle2D;
 import java.io.IOException;
 import java.util.ArrayDeque;
@@ -141,6 +152,8 @@ public class ControllerHub implements IMouseEventRelay, IChemModelRelay {
 
 	private static final ILoggingTool log = LoggingToolFactory.createLoggingTool(ControllerHub.class);
 	private IChemModel chemModel;
+
+	private final List<TextBox> textBoxes = new ArrayList<>();
 
 	private IControllerModel controllerModel;
 
@@ -184,7 +197,7 @@ public class ControllerHub implements IMouseEventRelay, IChemModelRelay {
 	/** Alternative input mode allow different actions when alt is held. */
 	private boolean altMode = false;
 
-    private Cursor rotateCursor;
+	private Cursor rotateCursor;
 
 	public ControllerHub(IControllerModel controllerModel, IRenderer renderer,
 			IChemModel chemModel, RenderPanel eventRelay,
@@ -433,12 +446,14 @@ public class ControllerHub implements IMouseEventRelay, IChemModelRelay {
 	}
 
 	public void setActiveDrawModule(IControllerModule activeDrawModule) {
+		if (this.activeDrawModule != null)
+			this.activeDrawModule.finish();
 		clearPhantoms();
 		if (activeDrawModule == null)
 			activeDrawModule = this.fallbackModule;
 		this.activeDrawModule = activeDrawModule;
-		for (int i = 0; i < changeModeListeners.size(); i++)
-			changeModeListeners.get(i).modeChanged(this.activeDrawModule);
+    for (IChangeModeListener changeModeListener : changeModeListeners)
+      changeModeListener.modeChanged(this.activeDrawModule);
 	}
 
 	// OK
@@ -1201,6 +1216,7 @@ public class ControllerHub implements IMouseEventRelay, IChemModelRelay {
 		return allSgroups;
 	}
 
+	@Override
 	public Collection<Sgroup> getSgroups(IAtom atom) {
 		if (atom == null)
 			return Collections.emptyList();
@@ -1600,7 +1616,6 @@ public class ControllerHub implements IMouseEventRelay, IChemModelRelay {
 			getUndoRedoHandler().postEdit(edit);
 		}
 	}
-
 
 	public void setSymbol(IAtom atom, String symbol) {
 		setSymbol(Collections.singletonList(atom), symbol, null);
@@ -2748,6 +2763,16 @@ public class ControllerHub implements IMouseEventRelay, IChemModelRelay {
 		return bestClosestAtom;
 	}
 
+	@Override
+	public TextBox getTextBox(Point2d p) {
+		for (TextBox textBox : textBoxes) {
+			if (textBox.b != null &&
+					textBox.b.contains(p))
+				return textBox;
+		}
+		return null;
+	}
+
 	// OK
 	/*
 	 * (non-Javadoc)
@@ -2996,14 +3021,12 @@ public class ControllerHub implements IMouseEventRelay, IChemModelRelay {
 	public void replaceAtomWithoutUndo(IAtom newAtom, IAtom oldAtom) {
 		IAtomContainer container = ChemModelManipulator.getRelevantAtomContainer(chemModel, oldAtom);
 		AtomContainerManipulator.replaceAtomByAtom(container, oldAtom, newAtom);
-
 		// sync the highlight/hot atom
 		if (Objects.equals(oldAtom,
 						   getRenderer().getRenderer2DModel().getHighlightedAtom())) {
 			getRenderer().getRenderer2DModel()
 						 .setHighlighted(container.getAtom(container.indexOf(newAtom)));
 		}
-
 		updateAtom(newAtom);
 		structureChanged();
 	}
@@ -3333,13 +3356,13 @@ public class ControllerHub implements IMouseEventRelay, IChemModelRelay {
 		return true;
 	}
 
-	public AtomBondSet deleteFragment(AtomBondSet selected, boolean all) {
+	public IUndoRedoable deleteFragment(AtomBondSet selected, boolean all) {
 
 		AtomBondSet change = new AtomBondSet();
 		AtomBondSet remove = new AtomBondSet();
 
 		if (rGroupHandler != null && !rGroupHandler.checkRGroupOkayForDelete(selected, this))
-			return remove;
+			return null;
 
 		// any select bonds will be removed as well as any bonds connected to
 		// carbon atoms
@@ -3412,12 +3435,11 @@ public class ControllerHub implements IMouseEventRelay, IChemModelRelay {
 		if (undoredofactory != null && undoredohandler != null) {
 			edits.add(SgroupEdits.remove(this, sgroups));
 			edits.add(undoredofactory.getRemoveAtomsAndBondsEdit(chemModel, remove, "Erase", this));
-			undoredohandler.postEdit(new CompoundEdit("Erase", edits));
 		}
 
 		adjustRgroup();
 		structureChanged();
-		return remove;
+		return new CompoundEdit("Delete", edits);
 	}
 
 	public static void removeEmptyContainers(IChemModel chemModel) {
@@ -4031,7 +4053,7 @@ public class ControllerHub implements IMouseEventRelay, IChemModelRelay {
 	 * @param cursor One of the constants from java.awt.Cursor.
 	 */
 	public void setCursor(int cursor) {
-		eventRelay.setCursor(new Cursor(cursor));
+		eventRelay.setCursor(Cursor.getPredefinedCursor(cursor));
 	}
 
 	public void setCursor(CursorType type) {
@@ -4068,6 +4090,9 @@ public class ControllerHub implements IMouseEventRelay, IChemModelRelay {
 				break;
 			case RESIZE_NW:
 				setCursor(Cursor.NW_RESIZE_CURSOR);
+				break;
+			case TEXT:
+				setCursor(Cursor.TEXT_CURSOR);
 				break;
 		}
 	}
@@ -4216,6 +4241,58 @@ public class ControllerHub implements IMouseEventRelay, IChemModelRelay {
 	public void snapAtomsToGuides(Iterable<IAtom> atoms) {
 		eventRelay.snapAtoms(atoms);
 	}
+
+	@Override
+	public List<TextBox> getTextBoxes() {
+		return Collections.unmodifiableList(textBoxes);
+	}
+
+	private Bounds calcBounds(Point2d p, String text) {
+		JChemPaintRendererModel model = getRenderer().getRenderer2DModel();
+		final double scale = model.getScale() * model.getZoomFactor();
+
+		Font font = eventRelay.getRenderer().getCurrentFont();
+		FontRenderContext frc = new FontRenderContext(new AffineTransform(),
+																									false,
+																									false);
+		Rectangle2D rect = font.getStringBounds(text, frc);
+
+		double w = rect.getWidth() / scale;
+		double h = rect.getHeight() / scale;
+		return new Bounds(p.x, p.y - h / 2, p.x + w, p.y + h / 2);
+	}
+
+	@Override
+	public void addText(Point2d p, String text) {
+		Bounds b = calcBounds(p, text);
+		IUndoRedoable edit = add(Collections.singletonList(new TextBox(b, text)));
+		if (getUndoRedoHandler() != null)
+			getUndoRedoHandler().postEdit(edit);
+	}
+
+	@Override
+	public IUndoRedoable updateText(TextBox tBox, String text) {
+		String oldText = tBox.text;
+		tBox.text = text;
+		tBox.clear(IChemObject.HIDDEN);
+		tBox.b = calcBounds(tBox.getPoint2d(), text);
+		return TextBoxEdits.text(this, tBox, oldText, text);
+	}
+
+	@Override
+	public IUndoRedoable add(Iterable<TextBox> textBoxesToAdd) {
+		for (TextBox textBox : textBoxesToAdd)
+			this.textBoxes.add(textBox);
+		return TextBoxEdits.add(this, textBoxesToAdd);
+	}
+
+	@Override
+	public IUndoRedoable delete(Iterable<TextBox> textBoxesToRemove) {
+		for (TextBox textBox : textBoxesToRemove)
+			this.textBoxes.remove(textBox);
+		return TextBoxEdits.delete(this, textBoxesToRemove);
+	}
+
 	public List<IRenderingElement> getExtraRenderElements() {
 		List<IRenderingElement> res = new ArrayList<>();
 		for (TextBox tBox : getTextBoxes()) {

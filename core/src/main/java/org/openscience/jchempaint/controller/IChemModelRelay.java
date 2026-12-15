@@ -32,17 +32,23 @@ import org.openscience.cdk.interfaces.IBond.Order;
 import org.openscience.cdk.interfaces.IChemModel;
 import org.openscience.cdk.interfaces.IChemObject;
 import org.openscience.cdk.interfaces.IRing;
+import org.openscience.cdk.renderer.elements.IRenderingElement;
 import org.openscience.cdk.renderer.selection.IChemObjectSelection;
+import org.openscience.cdk.sgroup.Sgroup;
 import org.openscience.jchempaint.AtomBondSet;
+import org.openscience.jchempaint.TextBox;
 import org.openscience.jchempaint.controller.undoredo.IUndoRedoFactory;
+import org.openscience.jchempaint.controller.undoredo.IUndoRedoable;
 import org.openscience.jchempaint.controller.undoredo.UndoRedoHandler;
 import org.openscience.jchempaint.renderer.IRenderer;
 import org.openscience.jchempaint.renderer.selection.IncrementalSelection;
 import org.openscience.jchempaint.rgroups.RGroupHandler;
 
 import javax.vecmath.Point2d;
+import java.awt.Font;
 import java.io.IOException;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -50,8 +56,7 @@ import java.util.Map;
  */
  public interface IChemModelRelay extends IAtomBondEdits {
 
-
-    enum Direction { UP, DOWN, UNDEFINED, EZ_UNDEFINED };
+  enum Direction { UP, DOWN, UNDEFINED, EZ_UNDEFINED };
 
      enum Scale {
          Horizontal,
@@ -70,7 +75,8 @@ import java.util.Map;
          RESIZE_S,
          RESIZE_SW,
          RESIZE_W,
-         RESIZE_NW;
+         RESIZE_NW,
+         TEXT;
 
          boolean isResize() {
              switch (this) {
@@ -115,7 +121,8 @@ import java.util.Map;
      IChemObject getClosestChemObject(Point2d p, double maxDist);
      IAtom getClosestAtom(Point2d p);
      IBond getClosestBond(Point2d p);
-    
+     TextBox getTextBox(Point2d worldCoord);
+
     /**
      * Get the closest atom that is in 'range' (highlight distance) of the
      * atom 'atom', ignoring all the atoms in the collection 'toIgnore'.
@@ -263,9 +270,9 @@ import java.util.Map;
      */
      void addFragment(AtomBondSet toPaste, IAtomContainer moleculeToAddTo, IAtomContainer toRemove);
 
-     AtomBondSet deleteFragment(AtomBondSet toDelete, boolean all);
+     IUndoRedoable deleteFragment(AtomBondSet toDelete, boolean all);
 
-     default AtomBondSet deleteFragment(AtomBondSet toDelete) {
+     default IUndoRedoable deleteFragment(AtomBondSet toDelete) {
        return deleteFragment(toDelete, true);
      }
 
@@ -287,7 +294,10 @@ import java.util.Map;
 
      IUndoRedoFactory getUndoRedoFactory();
      UndoRedoHandler getUndoRedoHandler();
-     IBond addBond(IAtom fromAtom, IAtom toAtom, IBond.Display display, Order order);
+
+  Collection<Sgroup> getSgroups(IAtom atom);
+
+  IBond addBond(IAtom fromAtom, IAtom toAtom, IBond.Display display, Order order);
      IBond addBond(IAtom fromAtom, IAtom toAtom, IBond.Display display);
      IAtom addAtomWithoutUndo(String drawElement, IAtom newAtom, IBond.Display display, Order order, boolean makePseudoAtom, boolean phantom);
      IAtom addAtomWithoutUndo(String drawElement, IAtom newAtom, IBond.Display stereo, Order order, boolean makePseudoAtom);
@@ -339,4 +349,6 @@ import java.util.Map;
     IRenderingElement getActiveRenderingElement();
 
     List<TextBox> getTextBoxes();
+
+    Font getFont();
 }

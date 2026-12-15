@@ -20,6 +20,7 @@
  */
 package org.openscience.jchempaint.renderer.selection;
 
+import org.openscience.cdk.renderer.elements.Bounds;
 import org.openscience.cdk.renderer.elements.IRenderingElement;
 import org.openscience.cdk.renderer.elements.RectangleElement;
 
@@ -50,14 +51,14 @@ public class RectangleSelection extends ShapeSelection {
         return new RectangleElement(minX, maxY, maxX, minY, color);
     }
 
-    public boolean contains(Point2d p) {
+    public boolean contains(double x, double y) {
         if (first == null || second == null)
             return false;
         double minX = Math.min(first.x, second.x);
         double maxY = Math.max(first.y, second.y);
         double maxX = Math.max(first.x, second.x);
         double minY = Math.min(first.y, second.y);
-        return p.x >= minX && p.x <= maxX && p.y >= minY && p.y <= maxY;
+        return x >= minX && x <= maxX && y >= minY && y <= maxY;
     }
 
     public void addPoint(Point2d p) {

@@ -26,19 +26,25 @@
  */
 package org.openscience.jchempaint.controller;
 
+import org.openscience.cdk.geometry.GeometryUtil;
 import org.openscience.cdk.interfaces.IAtom;
 import org.openscience.cdk.interfaces.IAtomContainer;
 import org.openscience.cdk.interfaces.IBond;
 import org.openscience.cdk.interfaces.IChemObject;
 import org.openscience.cdk.interfaces.IElement;
 import org.openscience.cdk.renderer.elements.RectangleElement;
+import org.openscience.cdk.renderer.elements.Bounds;
 import org.openscience.cdk.renderer.selection.AbstractSelection;
+import org.openscience.cdk.renderer.selection.IChemObjectSelection;
 import org.openscience.cdk.tools.ILoggingTool;
 import org.openscience.cdk.tools.LoggingToolFactory;
 import org.openscience.cdk.tools.manipulator.ChemModelManipulator;
+import org.openscience.jchempaint.TextBox;
 import org.openscience.jchempaint.controller.undoredo.IUndoRedoFactory;
+import org.openscience.jchempaint.controller.undoredo.TextBoxEdits;
 import org.openscience.jchempaint.controller.undoredo.UndoRedoHandler;
 import org.openscience.jchempaint.renderer.JChemPaintRendererModel;
+import org.openscience.jchempaint.renderer.selection.LogicalSelection;
 
 import javax.vecmath.Point2d;
 import javax.vecmath.Vector2d;
@@ -74,9 +80,9 @@ public class MoveModule extends ControllerModuleAdapter {
     protected Set<IAtom> visible;
     
     private Set<IAtom> atomsToMove;
+    private Set<TextBox> textToMove;
     
     private Point2d startPoint;
-
     private String ID;
 
     private ControllerModuleAdapter switchtowhenoutside;
@@ -192,12 +198,14 @@ public class MoveModule extends ControllerModuleAdapter {
         // we actually start a move.
         if (selection.isFilled() && isInSelectionBox(jcpModel, p)) {
             atomsToMove = new HashSet<>();
+            textToMove = new HashSet<>();
             atomsToMove.addAll(selection.elements(IAtom.class));
             startPoint = p;
-
-         } else if(switchtowhenoutside!=null){
-            jcpModel
-                .setSelection(AbstractSelection.EMPTY_SELECTION);
+            for (TextBox textbox : selection.elements(TextBox.class)) {
+                textToMove.add(textbox);
+            }
+        } else if (switchtowhenoutside != null) {
+            jcpModel.setSelection(AbstractSelection.EMPTY_SELECTION);
             this.chemModelRelay
                     .setActiveDrawModule(switchtowhenoutside);
             chemModelRelay.updateView();
@@ -207,10 +215,24 @@ public class MoveModule extends ControllerModuleAdapter {
         }
     }
 
+
     private static boolean isInSelectionBox(JChemPaintRendererModel jcpModel, Point2d p) {
-        RectangleElement rect = jcpModel.getSelectionBounds();
-        return rect.xCoord <= p.x && p.x <= rect.xCoord + rect.width &&
-               (rect.yCoord + rect.height) <= p.y && p.y <= rect.yCoord;
+        return jcpModel.getSelectionBounds().contains(p);
+    }
+
+    private IChemObjectSelection getExpandedSelection(IChemObjectSelection selection) {
+        LogicalSelection expandSelection = new LogicalSelection(LogicalSelection.Type.ALL);
+        for (IAtom atom : selection.elements(IAtom.class)) {
+            expandSelection.select(atom);
+        }
+        for (IBond bond : selection.elements(IBond.class)) {
+            expandSelection.select(bond.getBegin());
+            expandSelection.select(bond.getEnd());
+        }
+        for (TextBox obj : selection.elements(TextBox.class)) {
+            expandSelection.select(obj);
+        }
+        return expandSelection;
     }
 
     @Override
@@ -280,6 +302,13 @@ public class MoveModule extends ControllerModuleAdapter {
                     chemModelRelay.moveBy(atomsToMove, null, total);
                 }
             }
+
+            // TODO needs to ideally be in a single compound edit
+          if (chemModelRelay.getUndoRedoHandler() != null && !textToMove.isEmpty()) {
+              Vector2d v = new Vector2d(p);
+              v.sub(startPoint);
+              chemModelRelay.getUndoRedoHandler().postEdit(TextBoxEdits.move(textToMove, v));
+          }
     	}
         IControllerModule newActiveModule = new SelectSquareModule(this.chemModelRelay);
         newActiveModule.setID("select");
@@ -348,6 +377,16 @@ public class MoveModule extends ControllerModuleAdapter {
                         model.getMerge().putAll(calculateMerge(atomsToMove));
                     }
                 }
+
+                Vector2d moveVector = new Vector2d(pTo);
+                moveVector.sub(pFrom);
+                for (TextBox t : textToMove) {
+                    t.b.minX += moveVector.x;
+                    t.b.maxX += moveVector.x;
+                    t.b.minY += moveVector.y;
+                    t.b.maxY += moveVector.y;
+                }
+
                 break;
         }
         chemModelRelay.updateView();
