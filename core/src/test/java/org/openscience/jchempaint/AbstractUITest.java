@@ -20,6 +20,7 @@ import org.openscience.cdk.interfaces.IChemModel;
 import org.openscience.cdk.interfaces.IElement;
 import org.openscience.cdk.io.MDLV2000Reader;
 import org.openscience.cdk.renderer.selection.AtomBondSelection;
+import org.openscience.cdk.renderer.selection.ChemObjSelection;
 import org.openscience.cdk.silent.SilentChemObjectBuilder;
 import org.openscience.cdk.tools.CDKHydrogenAdder;
 import org.openscience.cdk.tools.manipulator.AtomContainerManipulator;
@@ -186,7 +187,7 @@ public class AbstractUITest {
     }
 
     protected static void select(IAtomContainer mol) {
-        AtomBondSelection selection = new AtomBondSelection();
+        ChemObjSelection selection = new ChemObjSelection();
         for (IAtom atom : mol.atoms())
             selection.select(atom);
         for (IBond bond : mol.bonds())

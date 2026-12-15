@@ -37,6 +37,7 @@ import org.openscience.cdk.interfaces.IChemObject;
 import org.openscience.cdk.renderer.elements.RectangleElement;
 import org.openscience.cdk.renderer.selection.AbstractSelection;
 import org.openscience.cdk.renderer.selection.AtomBondSelection;
+import org.openscience.cdk.renderer.selection.ChemObjSelection;
 import org.openscience.jchempaint.renderer.BoundsCalculator;
 import org.openscience.jchempaint.renderer.JChemPaintRendererModel;
 import org.openscience.cdk.renderer.selection.IChemObjectSelection;
@@ -342,14 +343,11 @@ public abstract class AbstractSelectModule extends ControllerModuleAdapter {
      * Expand the selection to include any connected atom/bonds that are hidden
      */
     private static IChemObjectSelection includeHidden(IChemObjectSelection selection) {
-        AtomBondSelection expanded = new AtomBondSelection();
-        for (IBond bond : selection.elements(IBond.class)) {
-            expanded.select(bond);
+        ChemObjSelection expanded = new ChemObjSelection();
+        for (IChemObject obj : selection.elements(IChemObject.class)) {
+            expanded.select(obj);
         }
-        for (IAtom atom : selection.elements(IAtom.class))
-            expanded.select(atom);
 
-        Set<IChemObject> hidden = new HashSet<>();
 
         /* starting from the visible atoms collecting any connected hidden
            atoms (and bonds) using a flood fill */
@@ -358,21 +356,32 @@ public abstract class AbstractSelectModule extends ControllerModuleAdapter {
             if (!a.is(IChemObject.HIDDEN))
                 queue.add(a);
         }
+        Set<IChemObject> hidden = collectHidden(queue);
+        for (IChemObject a : hidden)
+            expanded.select(a);
+        return expanded;
+    }
+
+    static Set<IChemObject> collectHidden(IAtom a) {
+        Deque<IAtom> queue = new ArrayDeque<>();
+        queue.add(a);
+        return collectHidden(queue);
+    }
+
+    static Set<IChemObject> collectHidden(Deque<IAtom> queue) {
+        Set<IChemObject> result = new HashSet<>();
         while (!queue.isEmpty()) {
             IAtom atom = queue.poll();
             for (IBond bond : atom.bonds()) {
                 if (bond.is(IChemObject.HIDDEN)) {
-                    hidden.add(bond);
+                    result.add(bond);
                     IAtom nbor = bond.getOther(atom);
-                    if (nbor.is(IChemObject.HIDDEN) && hidden.add(nbor))
+                    if (nbor.is(IChemObject.HIDDEN) && result.add(nbor))
                         queue.push(nbor);
                 }
             }
         }
-
-        for (IChemObject a : hidden)
-            expanded.select(a);
-        return expanded;
+        return result;
     }
 
     @Override
