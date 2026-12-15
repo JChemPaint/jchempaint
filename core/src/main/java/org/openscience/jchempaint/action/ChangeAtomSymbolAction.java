@@ -31,6 +31,7 @@ package org.openscience.jchempaint.action;
 import java.awt.event.ActionEvent;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 
 import javax.swing.JButton;
@@ -134,6 +135,10 @@ public class ChangeAtomSymbolAction extends JCPAction {
             switchMode = true;
             newActiveModule = new EnterTextModule(jcpPanel.get2DHub());
             newActiveModule.setID(symbol);
+            // if a single atom is select we enter edit mode (via mouse click)
+            if (atoms.size() == 1)
+                newActiveModule.mouseClickedUp(atoms.get(0).getPoint2d(), 0);
+            symbol = null;
         } else {
             // it must be a symbol
             if (jcpPanel.get2DHub().getActiveDrawModule() instanceof AddBondDragModule)
