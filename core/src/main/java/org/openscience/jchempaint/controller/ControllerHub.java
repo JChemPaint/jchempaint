@@ -1672,6 +1672,183 @@ public class ControllerHub implements IMouseEventRelay, IChemModelRelay {
 		}
 	}
 
+	public void setAtomLabel(IAtom atom, String text) {
+		CompoundEdit edit = new CompoundEdit("Change atom to " + text);
+
+		Collection<Sgroup> removedSgroups = getSgroups(atom);
+		Sgroup.remove(chemModel, removedSgroups);
+		edit.add(SgroupEdits.remove(this, removedSgroups));
+
+		// also delete any connect hidden parts
+		AtomBondSet delSet = new AtomBondSet();
+		Set<IChemObject> hidden = AbstractSelectModule.collectHidden(atom);
+		for (IChemObject chemObj : hidden) {
+			if (chemObj instanceof IAtom) {
+				IAtom a = (IAtom) chemObj;
+				delSet.add(a);
+				IAtomContainer container = getContainer(a);
+				container.removeAtom(a);
+				if (container.isEmpty())
+					chemModel.getMoleculeSet().removeAtomContainer(container);
+			}
+		}
+
+		// abbreviation list takes priority,
+		// -Ac is acetyl and not Actinium,
+		// -Pr is propyl and not Praseodymium
+		// -Am is amyl
+		// -Ts is tosyl
+		List<IBond> visibleBonds = getBonds(atom).stream()
+														 								 .filter(b -> !b.is(IChemObject.HIDDEN))
+														 								 .collect(Collectors.toList());
+		String smi = LineFormulaParser.getSmiles(text,
+																						 visibleBonds);
+
+		if (smi != null) {
+			try {
+				SmilesParser smipar = new SmilesParser(SilentChemObjectBuilder.getInstance());
+				IAtomContainer group = smipar.parseSmiles(smi);
+				new StructureDiagramGenerator().generateCoordinates(group);
+
+				// invariant first atom is the attachment
+				IAtom attachTo = group.getAtom(1);
+				GeometryUtil.translate2D(group,
+																 atom.getPoint2d().x - attachTo.getPoint2d().x,
+																 atom.getPoint2d().y - attachTo.getPoint2d().y);
+				IAtom other = visibleBonds.get(0).getOther(atom);
+				IAtom attachPoint = group.getAtom(0);
+				Vector2d u = new Vector2d(attachPoint.getPoint2d().x - attachTo.getPoint2d().x,
+																	attachPoint.getPoint2d().y - attachTo.getPoint2d().y);
+				Vector2d v = new Vector2d(other.getPoint2d().x - atom.getPoint2d().x,
+																	other.getPoint2d().y - atom.getPoint2d().y);
+				double rotate = Math.atan2(u.x * v.y - u.y * v.x,
+																	 u.x * v.x + u.y * v.y);
+				GeometryUtil.rotate(group, attachTo.getPoint2d(), rotate);
+				group.removeAtom(attachPoint);
+
+				// merge into the existing container
+				AtomBondSet addSet = new AtomBondSet();
+
+				IAtomContainer target = getContainer(atom);
+				target.add(group);
+				for (IAtom a : group.atoms()) {
+					addSet.add(target.getAtom(target.indexOf(a)));
+				}
+				for (IBond b : group.bonds()) {
+					addSet.add(target.getBond(target.indexOf(b)));
+				}
+				attachTo = target.getAtom(target.indexOf(attachTo));
+
+				delSet.add(atom);
+				target.removeAtom(atom);
+				for (IBond bond : visibleBonds) {
+					delSet.add(bond);
+					IBond newBond;
+					if (bond.getBegin().equals(other)) {
+						newBond = target.newBond(other, attachTo, bond.getOrder());
+					} else {
+						newBond = target.newBond(attachTo, other, bond.getOrder());
+					}
+					newBond.setDisplay(bond.getDisplay());
+					addSet.add(newBond);
+					target.removeBond(bond);
+				}
+
+				Sgroup sgroup = AbbreviationAction.create(chemModel,
+																									addSet.atoms(),
+																									text);
+				Sgroup.add(target, sgroup);
+				edit.add(new RemoveAtomsAndBondsEdit(chemModel,
+																						 delSet,
+																						 "",
+																						 this));
+				edit.add(new AddAtomsAndBondsEdit(chemModel,
+																					addSet,
+																					null,
+																					"",
+																					this));
+				edit.add(SgroupEdits.add(this, Collections.singleton(sgroup)));
+
+				updateAtom(attachTo);
+				structurePropertiesChanged();
+				if (getUndoRedoHandler() != null) {
+					getUndoRedoHandler().postEdit(edit);
+				}
+				return;
+			} catch (CDKException e) {
+        throw new RuntimeException(e);
+      }
+    }
+
+		LineFormulaParser.Result result = LineFormulaParser.parseSimple(text);
+
+		if (result == null) {
+			// make the atom a pseudo lable
+			result = new LineFormulaParser.Result();
+			result.label = text;
+		}
+
+		boolean swap = atom instanceof IPseudoAtom || result.elem == 0;
+
+		if (swap) {
+			IAtom newAtom;
+			if (result.elem == 0) {
+				newAtom = makePseudoAtom(result.label, null);
+			} else {
+				newAtom = atom.getBuilder().newAtom();
+				newAtom.setMassNumber(result.mass);
+				newAtom.setAtomicNumber(result.elem);
+				newAtom.setImplicitHydrogenCount(result.hydrogenCount);
+				newAtom.setFormalCharge(result.charge);
+			}
+			newAtom.setPoint2d(atom.getPoint2d());
+			edit.add(new ReplaceAtomEdit(this.getIChemModel(),
+																	 atom,
+																	 newAtom,
+																	 "Change atom to " + text,
+																	 this));
+			if (!Objects.equals(atom.getMassNumber(), result.mass)) {
+				edit.add(new ChangeIsotopeEdit(atom,
+																			 atom.getMassNumber(), result.mass,
+																			 "Change Mass Number to " + result.mass));
+			}
+		} else {
+
+			if (!delSet.isEmpty()) {
+				edit.add(new RemoveAtomsAndBondsEdit(chemModel,
+																						 delSet,
+																						 "",
+																						 this));
+			}
+
+			if (!Objects.equals(result.elem, atom.getAtomicNumber())) {
+				edit.add(new ChangeAtomSymbolEdit(atom, atom.getSymbol(),
+																					Elements.ofNumber(result.elem).symbol(),
+																					this));
+			}
+			if (result.hydrogenCount != null) {
+				Integer valency = getExplicitValence(atom) + result.hydrogenCount;
+				edit.add(new ChangeValenceEdit(atom, atom.getValency(), valency, null, this));
+			} else {
+				if (atom.getValency() != null)
+					edit.add(new ChangeValenceEdit(atom, atom.getValency(), null, null, this));
+			}
+			if (!Objects.equals(atom.getFormalCharge(), result.charge))
+				edit.add(new ChangeChargeEdit(atom, atom.getFormalCharge(), result.charge, null, this));
+			if (!Objects.equals(atom.getMassNumber(), result.mass))
+				edit.add(new ChangeIsotopeEdit(atom, atom.getMassNumber(), result.mass, null));
+
+			// FIXME?
+			// 	edit.add(cycleValence(atom));
+		}
+
+		edit.redo();
+		structurePropertiesChanged();
+		if (getUndoRedoHandler() != null) {
+			getUndoRedoHandler().postEdit(edit);
+		}
+	}
+
 	/**
 	 * Cycle the valence of an atom. This is used when a user sets the element
 	 * to the same element which an atom is already. Note only common atoms are
