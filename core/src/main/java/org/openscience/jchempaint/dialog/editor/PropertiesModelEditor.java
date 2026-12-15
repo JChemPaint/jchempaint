@@ -34,6 +34,7 @@ import com.formdev.flatlaf.FlatLightLaf;
 import com.formdev.flatlaf.themes.FlatMacDarkLaf;
 import com.formdev.flatlaf.themes.FlatMacLightLaf;
 import com.formdev.flatlaf.util.SystemInfo;
+import org.openscience.cdk.renderer.generators.BasicSceneGenerator;
 import org.openscience.jchempaint.AbstractJChemPaintPanel;
 import org.openscience.jchempaint.GT;
 import org.openscience.jchempaint.JCPPropertyHandler;
@@ -468,10 +469,14 @@ public class PropertiesModelEditor extends FieldTablePanel implements ActionList
             // when switching UI theme we also set the background color
             // unless it was changed explicitly
             if (!backColorChanged) {
-                currentColor = lnfName.getName().contains("Dark") ? new Color(51, 51, 51) : Color.white;
+                boolean isDarkMode = lnfName.getName().contains("Dark");
+                currentColor = isDarkMode ? new Color(51, 51, 51) : Color.white;
                 color.setBackground(currentColor);
                 model.setBackColor(currentColor);
                 props.setProperty("BackColor", Integer.toString(currentColor.getRGB()));
+                Color foreground = isDarkMode ? Color.WHITE : Color.BLACK;
+                model.setForeColor(foreground);
+                props.setProperty("ForegroundColor", Integer.toString(foreground.getRGB()));
             }
 
             SwingUtilities.updateComponentTreeUI(frame);

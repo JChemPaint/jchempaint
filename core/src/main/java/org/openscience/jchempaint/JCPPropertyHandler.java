@@ -377,6 +377,7 @@ public class JCPPropertyHandler
 													 .getJCPProperties();
 		model.setAtomRadius(Double.parseDouble(jcpProperties.getProperty("AtomRadius")));
         model.setBackColor(new Color(Integer.parseInt(jcpProperties.getProperty("BackColor", String.valueOf(Color.white.getRGB())))));
+        model.setForeColor(new Color(Integer.parseInt(jcpProperties.getProperty("ForegroundColor", String.valueOf(Color.black.getRGB())))));
         model.setBondWidth(Double.parseDouble(jcpProperties.getProperty("BondWidth")));
         model.setWedgeWidth(Double.parseDouble(jcpProperties.getProperty("WedgeWidth")));
         model.setBondSeparation(Double.parseDouble(jcpProperties.getProperty("BondSpacing")));
