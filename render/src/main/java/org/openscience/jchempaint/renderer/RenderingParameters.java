@@ -52,8 +52,6 @@ public class RenderingParameters {
                             
     private Color externalHighlightColor = Color.RED;
 
-    private Color hoverOverColor = new Color(112, 181, 235); // light blue
-
     /**
      * The maximum distance on the screen the mouse pointer has to be to
      * highlight an element.
@@ -134,10 +132,6 @@ public class RenderingParameters {
         return externalHighlightColor;
     }
 
-    public Color getHoverOverColor() {
-        return hoverOverColor;
-    }
-
     public Color getMappingColor() {
         return mappingColor;
     }
@@ -180,10 +174,6 @@ public class RenderingParameters {
     
     public void setExternalHighlightColor(Color externalHighlightColor) {
         this.externalHighlightColor = externalHighlightColor;
-    }
-
-    public void setHoverOverColor(Color hoverOverColor) {
-        this.hoverOverColor = hoverOverColor;
     }
 
     public void setMappingColor(Color mappingColor) {
