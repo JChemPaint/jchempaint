@@ -110,8 +110,7 @@ public class EnterTextModule extends ControllerModuleAdapter {
       JChemPaintRendererModel model = chemModelRelay.getRenderer().getRenderer2DModel();
       final double scale = model.getScale() * model.getZoomFactor();
 
-      // TODO get font from the renderer!
-      Font f = new Font("Arial", Font.PLAIN, 15);
+      Font f = chemModelRelay.getFont();
       FontRenderContext frc = new FontRenderContext(new AffineTransform(), false, true);
       TextLayout layout = new TextLayout(input.t.toString(), f, frc);
       double x = input.x;
@@ -166,7 +165,7 @@ public class EnterTextModule extends ControllerModuleAdapter {
       TextBox textbox = chemModelRelay.getTextBox(p);
       IAtom atom = chemModelRelay.getClosestAtom(p);
       JChemPaintRendererModel model = chemModelRelay.getRenderer().getRenderer2DModel();
-      if (atom.getPoint2d().distance(p) > model.getHighlightDistance() / model.getScale())
+      if (atom != null && atom.getPoint2d().distance(p) > model.getHighlightDistance() / model.getScale())
         atom = null;
       chemModelRelay.getRenderer().getRenderer2DModel()
                     .setHighlighted(null);

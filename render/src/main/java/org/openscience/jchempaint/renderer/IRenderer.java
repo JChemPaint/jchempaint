@@ -22,12 +22,11 @@
  */
 package org.openscience.jchempaint.renderer;
 
-import java.util.List;
-
-import javax.vecmath.Point2d;
-
 import org.openscience.cdk.interfaces.IAtomContainer;
 import org.openscience.cdk.renderer.generators.IGenerator;
+
+import javax.vecmath.Point2d;
+import java.util.List;
 
 /**
  * Interface that all 2D renderers implement.

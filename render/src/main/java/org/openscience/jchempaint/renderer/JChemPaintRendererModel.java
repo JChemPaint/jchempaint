@@ -43,6 +43,7 @@ import org.openscience.jchempaint.TextBox;
 
 import javax.vecmath.Point2d;
 import java.awt.Color;
+import java.awt.Font;
 import java.awt.event.KeyEvent;
 import java.io.Serializable;
 import java.util.Collection;

@@ -30,7 +30,6 @@ import org.openscience.cdk.atomtype.CDKAtomTypeMatcher;
 import org.openscience.cdk.config.Elements;
 import org.openscience.cdk.config.Isotopes;
 import org.openscience.cdk.exception.CDKException;
-import org.openscience.cdk.exception.InvalidSmilesException;
 import org.openscience.cdk.geometry.GeometryUtil;
 import org.openscience.cdk.graph.ConnectivityChecker;
 import org.openscience.cdk.graph.Cycles;
@@ -126,7 +125,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
@@ -4430,11 +4428,7 @@ public class ControllerHub implements IMouseEventRelay, IChemModelRelay {
 		JChemPaintRendererModel model = getRenderer().getRenderer2DModel();
 		final double scale = model.getScale() * model.getZoomFactor();
 
-		// TODO get font from the renderer!
-		Font font = new Font("Arial", Font.PLAIN, 15);
-
-		System.err.println(eventRelay.getRenderer().getFont());
-
+		Font font = eventRelay.getRenderer().getCurrentFont();
 		FontRenderContext frc = new FontRenderContext(new AffineTransform(),
 																									false,
 																									false);
@@ -4511,6 +4505,11 @@ public class ControllerHub implements IMouseEventRelay, IChemModelRelay {
 		if (activeDrawModule != null)
 			return activeDrawModule.keyRelease(code, ch);
 		return false;
+	}
+
+	@Override
+	public Font getFont() {
+		return eventRelay.getRenderer().getCurrentFont();
 	}
 }
 

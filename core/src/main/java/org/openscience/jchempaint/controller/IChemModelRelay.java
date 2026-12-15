@@ -349,4 +349,6 @@ import java.util.Map;
     IRenderingElement getActiveRenderingElement();
 
     List<TextBox> getTextBoxes();
+
+    Font getFont();
 }

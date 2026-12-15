@@ -23,11 +23,12 @@ package org.openscience.jchempaint.renderer;
 
 import java.awt.Font;
 import java.awt.Rectangle;
+import java.awt.font.TextAttribute;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.List;
-
+import java.util.Map;
 import javax.vecmath.Point2d;
 
 import org.openscience.cdk.geometry.GeometryUtil;
@@ -42,8 +43,8 @@ import org.openscience.cdk.renderer.elements.ElementGroup;
 import org.openscience.cdk.renderer.elements.IRenderingElement;
 import org.openscience.cdk.renderer.generators.BasicSceneGenerator;
 import org.openscience.cdk.renderer.generators.IGenerator;
+import org.openscience.cdk.renderer.generators.standard.StandardGenerator;
 import org.openscience.cdk.renderer.visitor.IDrawVisitor;
-import org.openscience.jchempaint.TextBox;
 import org.openscience.jchempaint.renderer.generators.IReactionGenerator;
 import org.openscience.jchempaint.renderer.generators.IReactionSetGenerator;
 
@@ -985,7 +986,14 @@ public class Renderer extends AtomContainerRenderer implements IRenderer {
         return transform;
     }
 
-    public Font getFont() {
-        return ((AWTFontManager)fontManager).getFont(zoom);
+    public Font getCurrentFont() {
+        Font font = new Font(rendererModel.get(BasicSceneGenerator.FontName.class),
+                        Font.PLAIN,
+                        10);
+        font = font.deriveFont(rendererModel.get(BasicSceneGenerator.FontSize.class));
+        Map<TextAttribute,Object> attrs = StandardGenerator.toTextAttrs(rendererModel.get(BasicSceneGenerator.FontStyleSet.class));
+        if (!attrs.isEmpty())
+            font = font.deriveFont(attrs);
+        return font;
     }
 }
