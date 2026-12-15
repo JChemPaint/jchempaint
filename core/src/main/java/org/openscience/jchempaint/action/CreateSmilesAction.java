@@ -83,8 +83,16 @@ public class CreateSmilesAction extends JCPAction
 		dialog.setVisible(true);
 	}
 	
-	public static String getSmiles(IChemModel model) throws CDKException, IOException {
-		return getChiralSmiles(model);
+	public static String getSmiles(IChemModel model) throws CDKException {
+		// merge all the molecules together to ensure CX layers are all correct
+		IAtomContainer merged = model.getBuilder().newAtomContainer();
+		for (IAtomContainer container : ChemModelManipulator.getAllAtomContainers(model)) {
+			container.setStereoElements(StereoElementFactory.using2DCoordinates(container)
+																											.interpretProjections(Projection.Haworth, Projection.Chair)
+																											.createAll());
+			merged.add(container);
+		}
+		return new SmilesGenerator(SmiFlavor.Default).create(merged);
 	}
 
 	public static String getCxSmilesXyz(IChemModel model) throws CDKException, IOException {
@@ -123,21 +131,8 @@ public class CreateSmilesAction extends JCPAction
      * @deprecated no such thing as chiral SMILES use {@link #getSmiles} for 'a' SMILES.
      */
     @Deprecated
-	public static String getChiralSmiles(IChemModel model) throws CDKException {
-        
-        SmilesGenerator smigen = SmilesGenerator.isomeric();
-		StringBuilder sb = new StringBuilder();
-        for(IAtomContainer container : ChemModelManipulator.getAllAtomContainers(model)) {
-            container.setStereoElements(StereoElementFactory.using2DCoordinates(container)
-                                                      .interpretProjections(Projection.Haworth, Projection.Chair)
-                                                      .createAll());
-            if (sb.length() > 0)
-                sb.append('.');
-            sb.append(smigen.create(container));
-        }
-        
-        return sb.toString();
-	}
-
+		public static String getChiralSmiles(IChemModel model) throws CDKException {
+			return getSmiles(model);
+		}
 }
 

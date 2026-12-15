@@ -26,6 +26,7 @@ import org.assertj.swing.edt.GuiActionRunner;
 import org.assertj.swing.fixture.DialogFixture;
 import org.assertj.swing.fixture.JPanelFixture;
 import org.junit.Assert;
+import org.junit.BeforeClass;
 import org.junit.Test;
 import org.openscience.cdk.geometry.GeometryUtil;
 import org.openscience.cdk.interfaces.IAtom;
@@ -39,8 +40,15 @@ import org.openscience.jchempaint.renderer.Renderer;
 
 import javax.vecmath.Point2d;
 import java.awt.Point;
+import java.awt.event.KeyEvent;
 
 public class AbbreviationTest extends AbstractUITest {
+
+    @BeforeClass
+    public static void setup() {
+        robot.settings().delayBetweenEvents(40);
+        robot.settings().eventPostingDelay(40);
+    }
 
     private void setupAbbreiviationMol() {
         restoreModelToEmpty();
@@ -174,6 +182,7 @@ public class AbbreviationTest extends AbstractUITest {
         robot.pressMouse(panel.renderPanel, p, MouseButton.LEFT_BUTTON);
         robot.moveMouse(panel.renderPanel, p.x + 15, p.y + 5);
         robot.releaseMouseButtons();
+        robot.waitForIdle();
         assertDifferent(p6, getAtomPoint(panel, 6));
         assertDifferent(p14, getAtomPoint(panel, 14));
         // show the person running the test
@@ -200,13 +209,14 @@ public class AbbreviationTest extends AbstractUITest {
         Assert.assertEquals(6, selection.elements(IAtom.class).size());
         Assert.assertEquals(6, selection.elements(IBond.class).size());
 
-        //robot().pressKey(KeyEvent.VK_ALT);
-        panel.get2DHub().setAltInputMode(true); // to remove
+//        robot.pressKey(KeyEvent.VK_ALT);
+//        panel.get2DHub().setAltInputMode(true); // to remove
         robot.pressMouse(panel.renderPanel, p, MouseButton.LEFT_BUTTON);
         robot.moveMouse(panel.renderPanel, p.x + 40, p.y + 5);
         robot.releaseMouseButtons();
-        //robot().releaseKey(KeyEvent.VK_ALT);
+//        robot.releaseKey(KeyEvent.VK_ALT);
         panel.get2DHub().setAltInputMode(false); // to remove
+        robot.waitForIdle();
         assertDifferent(p6, getAtomPoint(panel, 6));
         assertDifferent(p14, getAtomPoint(panel, 14));
         // show the person running the test
@@ -228,6 +238,7 @@ public class AbbreviationTest extends AbstractUITest {
         robot.moveMouse(panel.renderPanel,
                         new Point(oxygen.x + 15, oxygen.y + 15));
         robot.releaseMouseButtons();
+        robot.waitForIdle();
         
 
         IChemObjectSelection selection = panel.getRenderPanel().getRendererModel().getSelection();
@@ -339,6 +350,7 @@ public class AbbreviationTest extends AbstractUITest {
                          MouseButton.LEFT_BUTTON);
         robot.moveMouse(renderpanel.target(), toAwtPoint(renderer.toScreenCoordinates(centerX - (minMaxA[2] - minMaxB[0]), centerY)));
         robot.releaseMouseButtons();
+        robot.waitForIdle();
 
         Assert.assertEquals(1, panel.getChemModel().getMoleculeSet().getAtomContainerCount());
         Assert.assertEquals(2, Sgroup.get(panel.getChemModel().getMoleculeSet().getAtomContainer(0)).size());
@@ -373,5 +385,74 @@ public class AbbreviationTest extends AbstractUITest {
                                b.x, a.x, 0.1);
         Assert.assertNotEquals(mesg,
                                b.y, a.y, 0.1);
+    }
+
+    @Test
+    public void testEnterText_tBu_OEt() {
+        restoreModelToEmpty();
+        frame.button("benzene").click();
+        JPanelFixture renderpanel = frame.panel("renderpanel");
+        robot.click(renderpanel.target(), new Point(100, 100));
+        frame.button("bondTool").click();
+        robot.click(renderpanel.target(), toAwtPoint(getAtomPoint(panel, 1)));
+        robot.moveMouse(renderpanel.target(), new Point(100, 100));
+        frame.button("entertext").click();
+        Point atom6 = toAwtPoint(getAtomPoint(panel, 6));
+        robot.click(renderpanel.target(), atom6);
+        robot.enterText("tBu");
+        robot.pressAndReleaseKey(KeyEvent.VK_ENTER);
+        robot.waitForIdle();
+        Assert.assertEquals("C1=C(C=CC=C1)C(C)(C)C", panel.getSmiles());
+        assertHiddenAtoms(3);
+        robot.click(renderpanel.target(), atom6, MouseButton.RIGHT_BUTTON, 1);
+        frame.menuItem("expand").click();
+        assertHiddenAtoms(0);
+        robot.click(renderpanel.target(), atom6, MouseButton.RIGHT_BUTTON, 1);
+        frame.menuItem("contract").click();
+        robot.waitForIdle();
+        assertHiddenAtoms(3);
+        robot.click(renderpanel.target(), atom6);
+        robot.pressAndReleaseKey(KeyEvent.VK_BACK_SPACE);
+        robot.pressAndReleaseKey(KeyEvent.VK_BACK_SPACE);
+        robot.pressAndReleaseKey(KeyEvent.VK_BACK_SPACE);
+        robot.enterText("OEt");
+        robot.pressAndReleaseKey(KeyEvent.VK_ENTER);
+        robot.waitForIdle();
+        Assert.assertEquals("C1=C(C=CC=C1)OCC", panel.getSmiles());
+        assertHiddenAtoms(2);
+    }
+
+    @Test
+    public void testEnterText_tBu_NH2() {
+        restoreModelToEmpty();
+        frame.button("benzene").click();
+        JPanelFixture renderpanel = frame.panel("renderpanel");
+        robot.click(renderpanel.target(), new Point(100, 100));
+        frame.button("bondTool").click();
+        robot.click(renderpanel.target(), toAwtPoint(getAtomPoint(panel, 1)));
+        robot.moveMouse(renderpanel.target(), new Point(100, 100));
+        frame.button("entertext").click();
+        Point atom6 = toAwtPoint(getAtomPoint(panel, 6));
+        robot.click(renderpanel.target(), atom6);
+        robot.enterText("tBu");
+        robot.pressAndReleaseKey(KeyEvent.VK_ENTER);
+        robot.waitForIdle();
+        Assert.assertEquals("C1=C(C=CC=C1)C(C)(C)C", panel.getSmiles());
+        assertHiddenAtoms(3);
+        robot.click(renderpanel.target(), atom6, MouseButton.RIGHT_BUTTON, 1);
+        frame.menuItem("expand").click();
+        assertHiddenAtoms(0);
+        robot.click(renderpanel.target(), atom6, MouseButton.RIGHT_BUTTON, 1);
+        frame.menuItem("contract").click();
+        robot.waitForIdle();
+        assertHiddenAtoms(3);
+        robot.click(renderpanel.target(), atom6);
+        robot.pressAndReleaseKey(KeyEvent.VK_BACK_SPACE);
+        robot.pressAndReleaseKey(KeyEvent.VK_BACK_SPACE);
+        robot.pressAndReleaseKey(KeyEvent.VK_BACK_SPACE);
+        robot.enterText("NH2");
+        robot.pressAndReleaseKey(KeyEvent.VK_ENTER);
+        robot.waitForIdle();
+        Assert.assertEquals("C1=C(C=CC=C1)N", panel.getSmiles());
     }
 }

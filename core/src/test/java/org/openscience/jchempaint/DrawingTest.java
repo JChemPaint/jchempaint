@@ -199,10 +199,9 @@ public class DrawingTest extends AbstractUITest {
 		JPanelFixture renderpanel = frame.panel("renderpanel");
 		renderpanel.robot().click(renderpanel.target(),
 								toAwtPoint(atom0));
-		SwingUtilities.invokeLater(frame.button("enterelement").target()::doClick);
-		DialogFixture dialog = frame.dialog();
-		dialog.textBox().setText("U");
-		dialog.button("ok").click();
+		frame.button("entertext").click();
+		renderpanel.robot().enterText("U");
+		renderpanel.robot().pressAndReleaseKey(KeyEvent.VK_ENTER);
 		robot.waitForIdle();
 		Assert.assertEquals("U",
 							panel.getChemModel().getMoleculeSet().getAtomContainer(0).getAtom(0).getSymbol());
@@ -220,23 +219,21 @@ public class DrawingTest extends AbstractUITest {
 		int oldAtomCount=panel.getChemModel().getMoleculeSet().getAtomContainer(0).getAtomCount();
 		Point2d atom0 = getAtomPoint(panel, 0);
 		JPanelFixture renderpanel = frame.panel("renderpanel");
-		SwingUtilities.invokeLater(frame.button("enterelement").target()::doClick);
+		frame.button("entertext").click();
 		renderpanel.robot().click(renderpanel.target(),
 								toAwtPoint(atom0));
-		DialogFixture dialog = frame.dialog();
-		dialog.textBox().setText("U");
-		dialog.button("ok").click();
+		renderpanel.robot().enterText("U");
+		renderpanel.robot().pressAndReleaseKey(KeyEvent.VK_ENTER);
 		robot.waitForIdle();
-		// the draw element should have been updated
-		Assert.assertEquals("U",
-							panel.get2DHub().getController2DModel().getDrawElement());
 		Assert.assertEquals("U",
 							panel.getChemModel().getMoleculeSet().getAtomContainer(0).getAtom(0).getSymbol());
 		frame.button("bondTool").click();
 		renderpanel.robot().click(renderpanel.target(),
 								toAwtPoint(atom0));
 		Assert.assertEquals(oldAtomCount+1, panel.getChemModel().getMoleculeSet().getAtomContainer(0).getAtomCount());
-		Assert.assertEquals("U",panel.getChemModel().getMoleculeSet().getAtomContainer(0).getAtom(panel.getChemModel().getMoleculeSet().getAtomContainer(0).getAtomCount()-1).getSymbol());
+		// DrawElement does not change
+		Assert.assertEquals("C",
+												panel.getChemModel().getMoleculeSet().getAtomContainer(0).getAtom(panel.getChemModel().getMoleculeSet().getAtomContainer(0).getAtomCount()-1).getSymbol());
 	}
 
 	@Test public void testTriangleAltMode() throws CDKException, ClassNotFoundException, IOException, CloneNotSupportedException {

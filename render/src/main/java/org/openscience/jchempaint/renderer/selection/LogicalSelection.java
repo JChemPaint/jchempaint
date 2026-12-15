@@ -22,20 +22,18 @@ package org.openscience.jchempaint.renderer.selection;
 import java.awt.Color;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Set;
 
-import org.openscience.cdk.AtomContainer;
 import org.openscience.cdk.interfaces.IAtom;
 import org.openscience.cdk.interfaces.IAtomContainer;
 import org.openscience.cdk.interfaces.IBond;
 import org.openscience.cdk.interfaces.IChemModel;
 import org.openscience.cdk.interfaces.IChemObject;
-import org.openscience.cdk.interfaces.IAtomContainerSet;
 import org.openscience.cdk.renderer.selection.IChemObjectSelection;
 import org.openscience.cdk.tools.manipulator.ChemModelManipulator;
 import org.openscience.cdk.renderer.elements.IRenderingElement;
+import org.openscience.jchempaint.TextBox;
 
 /**
  * 
@@ -70,24 +68,6 @@ public class LogicalSelection implements IChemObjectSelection {
 
     public IRenderingElement generate(Color color) {
         return null;
-    }
-
-    public IAtomContainer getConnectedAtomContainer() {
-        IAtomContainer result = null;
-        for (IAtom atom : elements(IAtom.class)) {
-            if (result == null) result = atom.getBuilder().newAtomContainer();
-            result.addAtom(atom);
-        }
-
-        if (result != null) {
-            for (IBond bond : elements(IBond.class)) {
-                if (result.contains(bond.getBegin()) &&
-                    result.contains(bond.getEnd()))
-                    result.addBond(bond);
-            }
-        }
-
-        return result;
     }
 
     public boolean isFilled() {
@@ -142,6 +122,12 @@ public class LogicalSelection implements IChemObjectSelection {
         else if (IBond.class.isAssignableFrom(clazz)) {
             for (IChemObject chemObj : selected) {
                 if (chemObj instanceof IBond)
+                    result.add((E)chemObj);
+            }
+        }
+        else if (TextBox.class.isAssignableFrom(clazz)) {
+            for (IChemObject chemObj : selected) {
+                if (chemObj instanceof TextBox)
                     result.add((E)chemObj);
             }
         }

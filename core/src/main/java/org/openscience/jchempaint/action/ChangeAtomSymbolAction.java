@@ -31,8 +31,7 @@ package org.openscience.jchempaint.action;
 import java.awt.event.ActionEvent;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Iterator;
+import java.util.Collection;
 import java.util.List;
 
 import javax.swing.JButton;
@@ -49,6 +48,8 @@ import org.openscience.cdk.interfaces.IIsotope;
 import org.openscience.cdk.renderer.selection.IChemObjectSelection;
 import org.openscience.jchempaint.controller.AddAtomModule;
 import org.openscience.jchempaint.controller.AddBondDragModule;
+import org.openscience.jchempaint.controller.EnterTextModule;
+import org.openscience.jchempaint.controller.IChemModelRelay;
 import org.openscience.jchempaint.controller.IControllerModule;
 import org.openscience.jchempaint.dialog.EnterElementOrGroupDialog;
 import org.openscience.jchempaint.dialog.EnterElementSwingModule;
@@ -67,6 +68,7 @@ import org.openscience.jchempaint.GT;
 public class ChangeAtomSymbolAction extends JCPAction {
 
     public void actionPerformed(ActionEvent event) {
+
         logger.debug("About to change atom type of relevant atom!");
         IChemObject object = getSource(event);
         logger.debug("Source of call: ", object);
@@ -129,6 +131,14 @@ public class ChangeAtomSymbolAction extends JCPAction {
                     }
                 }
             }
+        } else if (symbol.equals("entertext")) {
+            switchMode = true;
+            newActiveModule = new EnterTextModule(jcpPanel.get2DHub());
+            newActiveModule.setID(symbol);
+            // if a single atom is select we enter edit mode (via mouse click)
+            if (atoms.size() == 1)
+                newActiveModule.mouseClickedUp(atoms.get(0).getPoint2d(), 0);
+            symbol = null;
         } else {
             // it must be a symbol
             if (jcpPanel.get2DHub().getActiveDrawModule() instanceof AddBondDragModule)

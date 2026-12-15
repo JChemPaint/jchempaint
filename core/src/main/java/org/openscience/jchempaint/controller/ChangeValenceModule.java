@@ -26,6 +26,7 @@ package org.openscience.jchempaint.controller;
 
 import org.openscience.cdk.interfaces.IAtom;
 import org.openscience.cdk.renderer.selection.AtomBondSelection;
+import org.openscience.cdk.renderer.selection.ChemObjSelection;
 
 import javax.vecmath.Point2d;
 import java.util.Collection;
@@ -73,7 +74,7 @@ public class ChangeValenceModule extends ControllerModuleAdapter {
        }
 
        // change the selection?
-       AtomBondSelection selection = new AtomBondSelection();
+     ChemObjSelection selection = new ChemObjSelection();
        for (IAtom atom : atoms)
            selection.select(atom);
        setSelection(selection);

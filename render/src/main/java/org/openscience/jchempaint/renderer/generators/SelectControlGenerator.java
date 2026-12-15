@@ -23,6 +23,7 @@ import org.openscience.cdk.interfaces.IAtom;
 import org.openscience.cdk.interfaces.IAtomContainer;
 import org.openscience.cdk.interfaces.IChemObject;
 import org.openscience.cdk.renderer.RendererModel;
+import org.openscience.cdk.renderer.elements.Bounds;
 import org.openscience.cdk.renderer.elements.ElementGroup;
 import org.openscience.cdk.renderer.elements.IRenderingElement;
 import org.openscience.cdk.renderer.elements.LineElement;
@@ -67,7 +68,13 @@ public class SelectControlGenerator implements IGenerator<IAtomContainer> {
             // we also divide by the zoom so the control points stay the same size
             double r = (model.getSelectionRadius() / model.getScale()) / model.getZoomFactor();
             if (!model.isRotating()) {
-                RectangleElement box = model.getSelectionBounds();
+                Bounds bounds = model.getSelectionBounds();
+                RectangleElement box = new RectangleElement(bounds.minX,
+                                                            bounds.maxY,
+                                                            bounds.width(),
+                                                            -bounds.height(),
+                                                            false,
+                                                            model.getSelectedPartColor());
                 selectionControls.add(box);
 
                 if (box.width > 0.001 && box.height < -0.001 &&

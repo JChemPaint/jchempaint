@@ -51,9 +51,9 @@ import java.util.Set;
  */
 public class AbbreviationAction extends JCPAction {
 
-  static Sgroup create(IChemModel model,
-                       Iterable<IAtom> atoms,
-                       String label) {
+  public static Sgroup create(IChemModel model,
+                              Iterable<IAtom> atoms,
+                              String label) {
     Sgroup sgroup = new Sgroup();
     sgroup.setType(SgroupType.CtabAbbreviation);
     sgroup.setSubscript(label);

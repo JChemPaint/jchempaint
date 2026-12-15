@@ -41,6 +41,7 @@ import org.openscience.cdk.renderer.SymbolVisibility;
 import org.openscience.cdk.renderer.color.CDK2DAtomColors;
 import org.openscience.cdk.renderer.color.IAtomColorer;
 import org.openscience.cdk.renderer.color.UniColor;
+import org.openscience.cdk.renderer.elements.IRenderingElement;
 import org.openscience.cdk.renderer.font.AWTFontManager;
 import org.openscience.cdk.renderer.generators.BasicSceneGenerator;
 import org.openscience.cdk.renderer.generators.IGenerator;
@@ -92,7 +93,6 @@ import javax.swing.undo.UndoableEdit;
 import java.awt.Color;
 import java.awt.Container;
 import java.awt.Dimension;
-import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GraphicsEnvironment;
@@ -325,6 +325,7 @@ public class RenderPanel extends JPanel implements IViewEventRelay,
     // until after the generators are setup
     private List<IGenerator<IAtomContainer>> makeGenerators(IChemModel chemModel)
             throws IOException {
+
         List<IGenerator<IAtomContainer>> generators = new ArrayList<IGenerator<IAtomContainer>>();
         if (debug) {
             generators.add(new AtomContainerBoundsGenerator());
@@ -333,7 +334,9 @@ public class RenderPanel extends JPanel implements IViewEventRelay,
         generators.add(new HighlightAtomGenerator());
         generators.add(new HighlightBondGenerator());
         generators.add(snapGuides);
-        generators.add(new StandardGenerator(new Font(Font.SANS_SERIF, Font.PLAIN, 14)));
+
+        generators.add(new StandardGenerator());
+
         generators.add(new SelectControlGenerator());
         generators.add(new SelectionToolGenerator());
         generators.add(new MergeAtomsGenerator());
@@ -422,7 +425,7 @@ public class RenderPanel extends JPanel implements IViewEventRelay,
         renderer.setDrawCenter(s.getWidth() / 2, s.getHeight() / 2);
         renderer.setModelCenter(m.getCenterX(), m.getCenterY());
 
-        renderer.paintChemModel(chemModel, getDrawVisitor(g));
+        renderer.paintChemModel(chemModel, hub.getExtraRenderElements(), getDrawVisitor(g));
     }
 
     private AWTDrawVisitor getDrawVisitor(Graphics2D g) {
@@ -476,9 +479,33 @@ public class RenderPanel extends JPanel implements IViewEventRelay,
                     zoomWide = false;
 
             } else {
-                this.paintChemModel(chemModel, g2, screen);
+                if (isNewChemModel) {
+                    renderer.setup(chemModel, screen);
+                }
+
+                Rectangle diagram = renderer.calculateDiagramBounds(chemModel);
+                isNewChemModel = false;
+
+                this.shouldPaintFromCache = false;
+
+                // determine the size the canvas needs to be to fit the model
+                if (diagram != null) {
+                    Rectangle result = shift(screen, diagram);
+
+                    // this makes sure the toolbars get drawn
+                    this.setPreferredSize(new Dimension(result.width, result.height));
+                    this.revalidate();
+                    List<IRenderingElement> extra = this.hub.getExtraRenderElements();
+                    // TODO should always be drawn on top
+                    extra.add(this.hub.getActiveRenderingElement());
+                    renderer.paintChemModel(chemModel,
+                                            extra,
+                                            getDrawVisitor(g2));
+
+                }
             }
         }
+
         // for some reason, the first drawing of a string takes around 0.5
         // seconds.
         // If the user experiences this delay, it's annoying, so we do a dummy
@@ -518,7 +545,8 @@ public class RenderPanel extends JPanel implements IViewEventRelay,
             // this makes sure the toolbars get drawn
             this.setPreferredSize(new Dimension(result.width, result.height));
             this.revalidate();
-            renderer.paintChemModel(chemModel, getDrawVisitor(g));
+            renderer.paintChemModel(chemModel, hub.getExtraRenderElements(),
+                                    getDrawVisitor(g));
 
         }
     }
