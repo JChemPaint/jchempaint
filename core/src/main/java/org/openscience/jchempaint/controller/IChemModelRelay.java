@@ -327,4 +327,16 @@ import java.util.Map;
      * @param atoms the atoms
      */
     void snapAtomsToGuides(Iterable<IAtom> atoms);
+
+    void addText(Point2d p, String text);
+
+    IUndoRedoable updateText(TextBox box, String text);
+
+    IUndoRedoable add(Iterable<TextBox> textBoxes);
+
+    IUndoRedoable delete(Iterable<TextBox> textBoxes);
+
+    IRenderingElement getActiveRenderingElement();
+
+    List<TextBox> getTextBoxes();
 }
